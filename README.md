@@ -1,0 +1,155 @@
+# 🌱 Agronova
+
+**Web app para monitorizar en tiempo real los sensores de una parcela agrícola.**
+
+Proyecto del equipo **Agronova** (EFA El Soto, Chauchina) para el
+[II Reto Agrotech Startup 2026](https://agrotechstartup.com/).
+
+El agricultor o técnico ve de un vistazo la temperatura, la humedad del suelo, la
+humedad ambiente y la luminosidad de cada parcela. También ve la evolución de las
+últimas horas y recibe una alerta cuando un valor se sale del rango configurado.
+
+## Funcionalidades
+
+- 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
+- 🗺️ **Varias parcelas**, cada una con sus sensores.
+- 📈 **Histórico** por sensor (6 h, 24 h y 48 h) con gráfica.
+- ⚠️ **Alertas** cuando un valor sale de los umbrales mínimo y máximo del sensor. Se pueden marcar como revisadas.
+- 🔌 **API REST** para que los sensores (o el simulador) envíen datos en JSON.
+- 📱 **Diseño responsivo**: ordenador, tableta y móvil. Tiene modo claro y oscuro.
+
+## Tecnologías
+
+| Parte | Tecnología |
+|---|---|
+| Interfaz y lógica | Python 3.11+ con [Reflex](https://reflex.dev) |
+| API REST | FastAPI, montada dentro de Reflex |
+| Base de datos | SQLite (un solo fichero, `agronova.db`) con SQLAlchemy |
+| Pruebas | pytest |
+| Control de versiones | git + GitHub |
+
+## Instalación
+
+Requisitos: **Python 3.11 o superior** y git.
+
+```bash
+git clone https://github.com/<usuario>/agronova.git
+cd agronova
+
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# Linux / macOS:
+source .venv/bin/activate
+
+pip install -r requirements.txt
+python scripts/init_db.py      # crea agronova.db con 2 parcelas, 8 sensores y 48 h de datos
+```
+
+## Ejecución
+
+```bash
+reflex run
+```
+
+- Web: <http://localhost:3000>
+- API: <http://localhost:8000>. La documentación interactiva está en <http://localhost:8000/docs>.
+
+Para simular sensores enviando datos en directo, abre **otra terminal** con el entorno activado:
+
+```bash
+python scripts/simulador.py                 # envía una lectura por sensor cada 5 s
+python scripts/simulador.py --intervalo 2   # más rápido
+```
+
+El simulador mete de vez en cuando valores fuera de rango para que salten alertas.
+
+Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
+
+## API REST
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/parcels` | Lista de parcelas |
+| GET | `/api/parcels/{id}/sensors` | Sensores de una parcela |
+| POST | `/api/sensors/{sensor_id}/data` | Envía una lectura de un sensor |
+| GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
+| GET | `/api/dashboard?parcel_id=` | Último valor de cada sensor y alertas pendientes |
+| POST | `/api/alerts/{id}/ack` | Marca una alerta como revisada |
+
+### Enviar un dato
+
+```bash
+curl -X POST http://localhost:8000/api/sensors/t001/data \
+  -H "Content-Type: application/json" \
+  -d '{"sensor_id": "t001", "timestamp": "2026-12-01T12:34:56Z", "type": "temperatura", "value": 23.7, "unit": "ºC"}'
+```
+
+Solo `value` es obligatorio. Si no se envía `timestamp`, se usa la hora del servidor.
+Respuesta (`201`):
+
+```json
+{
+  "ok": true,
+  "reading": {"sensor_id": "t001", "timestamp": "2026-12-01T12:34:56Z", "type": "temperatura", "value": 23.7, "unit": "ºC"},
+  "alert": null
+}
+```
+
+Si el valor se sale de los umbrales, `alert` trae `{"type": "HIGH" | "LOW", "message": "..."}`.
+
+### Leer el histórico
+
+```bash
+curl "http://localhost:8000/api/sensors/t001/data?limit=3"
+curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2026-12-01T23:59:59Z"
+```
+
+## Sensores de ejemplo
+
+| Id | Parcela | Tipo | Unidad | Rango OK |
+|---|---|---|---|---|
+| t001 / t002 | 1 / 2 | temperatura | ºC | 5–35 / 10–32 |
+| hs001 / hs002 | 1 / 2 | humedad_suelo | % | 25–80 / 35–85 |
+| ha001 / ha002 | 1 / 2 | humedad_ambiental | % | 30–90 / 40–90 |
+| l001 / l002 | 1 / 2 | luminosidad | lx | sin umbrales |
+
+## Estructura del proyecto
+
+```
+agronova/
+├── agronova.py     # Páginas e interfaz (componentes Reflex)
+├── state.py        # Estado de la interfaz: qué se muestra y cómo se actualiza
+├── api.py          # API REST (FastAPI)
+├── services.py     # Lógica compartida: guardar lecturas, alertas, consultas
+├── models.py       # Tablas de la base de datos
+└── db.py           # Conexión a SQLite
+scripts/
+├── init_db.py      # Crea la BD con datos de ejemplo
+├── simulador.py    # Simula sensores enviando datos a la API
+└── sensores.py     # Parcelas, sensores y generador de valores realistas
+tests/              # Pruebas con pytest
+docs/               # Arquitectura y diario del proyecto
+```
+
+## Pruebas
+
+```bash
+pytest
+```
+
+Usan una base de datos temporal y no tocan `agronova.db`.
+
+## Documentación
+
+- [Arquitectura y decisiones técnicas](docs/ARQUITECTURA.md)
+- [Diario de desarrollo](docs/DIARIO.md)
+- [Cómo trabajamos con git](CONTRIBUTING.md)
+
+## Equipo
+
+Equipo **Agronova**, EFA El Soto (Chauchina, Granada).
+
+## Licencia
+
+[GNU GPL v3 o posterior](LICENSE).
