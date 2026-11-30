@@ -174,3 +174,18 @@ async def acknowledge_alert(session: AsyncSession, alert_id: int) -> bool:
     alert.acknowledged = True
     await session.commit()
     return True
+
+
+async def update_thresholds(
+    session: AsyncSession, sensor_id: str, low: float | None, high: float | None
+) -> Sensor | None:
+    """Cambia los umbrales de alerta de un sensor. Devuelve None si no existe."""
+    if low is not None and high is not None and low >= high:
+        raise ValueError("El mínimo tiene que ser menor que el máximo")
+    sensor = await session.get(Sensor, sensor_id)
+    if sensor is None:
+        return None
+    sensor.threshold_low = low
+    sensor.threshold_high = high
+    await session.commit()
+    return sensor

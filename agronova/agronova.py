@@ -5,7 +5,7 @@
 import reflex as rx
 
 from .api import api
-from .state import RANGES, AlertItem, DashboardState, SensorCard
+from .state import RANGES, AlertItem, AuthState, DashboardState, SensorCard
 
 VERDE = "grass"  # color principal (el tema se define en rxconfig.py)
 
@@ -32,8 +32,12 @@ def navbar() -> rx.Component:
         ),
         rx.spacer(),
         rx.hstack(
-            rx.text("Actualizado ", DashboardState.last_update, size="1", color_scheme="gray"),
+            rx.text(
+                "Actualizado ", DashboardState.last_update,
+                size="1", color_scheme="gray", display=["none", "none", "block"],
+            ),
             rx.color_mode.button(),
+            user_menu(),
             align="center",
         ),
         width="100%",
@@ -45,6 +49,28 @@ def navbar() -> rx.Component:
         z_index="10",
         background=rx.color("gray", 1),
         align="center",
+    )
+
+
+def user_menu() -> rx.Component:
+    """Usuario conectado, su rol y botón de salir."""
+    return rx.menu.root(
+        rx.menu.trigger(
+            rx.button(
+                rx.icon("circle-user", size=18),
+                rx.text(AuthState.username, display=["none", "block"]),
+                variant="soft",
+                size="2",
+            )
+        ),
+        rx.menu.content(
+            rx.menu.item(
+                rx.hstack(rx.text(AuthState.username), rx.badge(AuthState.role_label)),
+                disabled=True,
+            ),
+            rx.menu.separator(),
+            rx.menu.item("Cerrar sesión", color="red", on_click=AuthState.logout),
+        ),
     )
 
 
@@ -82,6 +108,17 @@ def sensor_card(card: SensorCard) -> rx.Component:
                 rx.box(sensor_icon(card.type), color=rx.color(color, 11)),
                 rx.text(card.label, weight="medium"),
                 rx.spacer(),
+                # Solo el técnico puede cambiar los umbrales
+                rx.cond(
+                    DashboardState.is_tecnico,
+                    rx.icon_button(
+                        rx.icon("sliders-horizontal", size=14),
+                        size="1",
+                        variant="ghost",
+                        title="Configurar umbrales",
+                        on_click=DashboardState.open_thresholds(card.sensor_id).stop_propagation,
+                    ),
+                ),
                 rx.badge(
                     rx.match(card.status, ("alerta", "Alerta"), ("sin_datos", "Sin datos"), "OK"),
                     color_scheme=color,
@@ -188,9 +225,57 @@ def alerts_panel() -> rx.Component:
     )
 
 
+def thresholds_dialog() -> rx.Component:
+    """Diálogo para que el técnico cambie los umbrales de alerta de un sensor."""
+    return rx.dialog.root(
+        rx.dialog.content(
+            rx.dialog.title("Umbrales de alerta"),
+            rx.dialog.description(DashboardState.edit_label, margin_bottom="1em"),
+            rx.form(
+                rx.vstack(
+                    rx.hstack(
+                        rx.box(
+                            rx.text("Mínimo", size="2", weight="medium"),
+                            rx.input(name="low", default_value=DashboardState.edit_low,
+                                     placeholder="Sin mínimo", input_mode="decimal"),
+                            width="100%",
+                        ),
+                        rx.box(
+                            rx.text("Máximo", size="2", weight="medium"),
+                            rx.input(name="high", default_value=DashboardState.edit_high,
+                                     placeholder="Sin máximo", input_mode="decimal"),
+                            width="100%",
+                        ),
+                        width="100%",
+                    ),
+                    rx.text("Deja un campo vacío para no tener ese límite.",
+                            size="1", color_scheme="gray"),
+                    rx.cond(
+                        DashboardState.edit_error != "",
+                        rx.text(DashboardState.edit_error, color_scheme="red", size="2"),
+                    ),
+                    rx.hstack(
+                        rx.dialog.close(rx.button("Cancelar", variant="soft", color_scheme="gray",
+                                                  type="button")),
+                        rx.button("Guardar", type="submit"),
+                        justify="end",
+                        width="100%",
+                    ),
+                    spacing="3",
+                ),
+                on_submit=DashboardState.save_thresholds,
+            ),
+            max_width="420px",
+        ),
+        open=DashboardState.edit_open,
+        on_open_change=DashboardState.set_edit_open,
+    )
+
+
 def index() -> rx.Component:
     return rx.box(
         navbar(),
+        thresholds_dialog(),
         # Refresca los datos cada 5 segundos (tiempo casi real)
         rx.moment(interval=5000, on_change=DashboardState.refresh, display="none"),
         rx.vstack(
@@ -216,6 +301,57 @@ def index() -> rx.Component:
     )
 
 
+def login() -> rx.Component:
+    """Página de inicio de sesión."""
+    return rx.center(
+        rx.card(
+            rx.vstack(
+                rx.hstack(
+                    rx.icon("leaf", size=32, color=rx.color(VERDE, 9)),
+                    rx.heading("Agronova", size="7"),
+                    align="center",
+                ),
+                rx.text("Monitoriza tus parcelas en tiempo real", color_scheme="gray"),
+                rx.form(
+                    rx.vstack(
+                        rx.text("Usuario", size="2", weight="medium"),
+                        rx.input(name="username", placeholder="usuario", auto_focus=True,
+                                 auto_complete="username", size="3", width="100%"),
+                        rx.text("Contraseña", size="2", weight="medium"),
+                        rx.input(name="password", type="password", placeholder="••••••••",
+                                 auto_complete="current-password", size="3", width="100%"),
+                        rx.cond(
+                            AuthState.login_error != "",
+                            rx.callout(AuthState.login_error, icon="circle-alert",
+                                       color_scheme="red", size="1", width="100%"),
+                        ),
+                        rx.button("Entrar", type="submit", size="3", width="100%"),
+                        spacing="2",
+                        width="100%",
+                    ),
+                    on_submit=AuthState.login,
+                    reset_on_submit=False,
+                    width="100%",
+                ),
+                rx.text(
+                    "Demo: agricultor / agricultor123 · tecnico / tecnico123",
+                    size="1", color_scheme="gray",
+                ),
+                spacing="4",
+                align="center",
+                width="100%",
+            ),
+            size="4",
+            width="100%",
+            max_width="400px",
+        ),
+        min_height="100vh",
+        padding="1em",
+    )
+
+
 # La API REST se monta dentro del backend de Reflex (puerto 8000).
 app = rx.App(api_transformer=api)
 app.add_page(index, title="Agronova · Panel", on_load=DashboardState.load)
+app.add_page(login, route="/login", title="Agronova · Entrar",
+             on_load=AuthState.redirect_if_logged_in)

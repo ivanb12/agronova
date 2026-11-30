@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 import reflex as rx
 
-from . import services
+from . import auth, services
 from .db import Session
 
 # Nombres legibles de cada tipo de sensor
@@ -35,6 +35,8 @@ class SensorCard:
     updated: str
     range_text: str
     status: str  # ok | alerta | sin_datos
+    threshold_low: str = ""  # texto para el formulario de umbrales ("" = sin umbral)
+    threshold_high: str = ""
 
 
 @dataclasses.dataclass
@@ -62,8 +64,56 @@ def _fmt(value: float | None) -> str:
     return f"{value:.0f}" if abs(value) >= 100 else f"{value:.1f}"
 
 
-class DashboardState(rx.State):
-    """Datos del panel principal."""
+class AuthState(rx.State):
+    """Sesión del usuario. Los estados de páginas privadas heredan de este."""
+
+    username: str = ""
+    role: str = ""
+    login_error: str = ""
+
+    @rx.var
+    def logged_in(self) -> bool:
+        return self.username != ""
+
+    @rx.var
+    def is_tecnico(self) -> bool:
+        return self.role == "tecnico"
+
+    @rx.var
+    def role_label(self) -> str:
+        return auth.ROLE_LABELS.get(self.role, self.role)
+
+    @rx.event
+    async def login(self, form_data: dict):
+        """Comprueba usuario y contraseña del formulario de login."""
+        async with Session() as session:
+            user = await auth.authenticate(
+                session, form_data.get("username", ""), form_data.get("password", "")
+            )
+        if user is None:
+            self.login_error = "Usuario o contraseña incorrectos"
+            return
+        self.username = user.username
+        self.role = user.role
+        self.login_error = ""
+        return rx.redirect("/")
+
+    @rx.event
+    def logout(self):
+        self.username = ""
+        self.role = ""
+        return rx.redirect("/login")
+
+    @rx.event
+    def redirect_if_logged_in(self):
+        """En la página de login: si ya hay sesión, ir al panel."""
+        self.login_error = ""
+        if self.logged_in:
+            return rx.redirect("/")
+
+
+class DashboardState(AuthState):
+    """Datos del panel principal (solo con sesión iniciada)."""
 
     parcels: list[dict[str, str]] = []
     parcel_id: str = "1"
@@ -102,7 +152,9 @@ class DashboardState(rx.State):
 
     @rx.event
     async def load(self):
-        """Carga inicial de la página."""
+        """Carga inicial de la página. Sin sesión, manda al login."""
+        if not self.logged_in:
+            return rx.redirect("/login")
         async with Session() as session:
             parcels = await services.list_parcels(session)
         self.parcels = [
@@ -114,6 +166,8 @@ class DashboardState(rx.State):
     @rx.event
     async def refresh(self):
         """Vuelve a leer últimos valores, alertas y gráfica (se llama cada pocos segundos)."""
+        if not self.logged_in:
+            return
         pid = int(self.parcel_id)
         async with Session() as session:
             readings = await services.last_readings(session, pid)
@@ -133,6 +187,8 @@ class DashboardState(rx.State):
                     else "Sin umbrales"
                 ),
                 status=r["status"],
+                threshold_low="" if r["threshold_low"] is None else f"{r['threshold_low']:g}",
+                threshold_high="" if r["threshold_high"] is None else f"{r['threshold_high']:g}",
             )
             for r in readings
         ]
@@ -187,6 +243,57 @@ class DashboardState(rx.State):
     @rx.event
     async def ack(self, alert_id: int):
         """Marca una alerta como revisada."""
+        if not self.logged_in:
+            return
         async with Session() as session:
             await services.acknowledge_alert(session, alert_id)
         await self.refresh()
+
+    # ---------- Umbrales (solo técnico) ----------
+
+    edit_open: bool = False
+    edit_sensor: str = ""
+    edit_label: str = ""
+    edit_low: str = ""
+    edit_high: str = ""
+    edit_error: str = ""
+
+    @rx.event
+    def open_thresholds(self, sensor_id: str):
+        """Abre el diálogo para cambiar los umbrales de un sensor."""
+        if not self.is_tecnico:
+            return
+        for c in self.cards:
+            if c.sensor_id == sensor_id:
+                self.edit_sensor = sensor_id
+                self.edit_label = f"{c.label} ({c.sensor_id})"
+                self.edit_low = c.threshold_low
+                self.edit_high = c.threshold_high
+                self.edit_error = ""
+                self.edit_open = True
+
+    @rx.event
+    def set_edit_open(self, value: bool):
+        self.edit_open = value
+
+    @rx.event
+    async def save_thresholds(self, form_data: dict):
+        """Guarda los umbrales. Un campo vacío significa 'sin umbral'."""
+        if not self.is_tecnico:  # se comprueba también en el servidor, no solo en la vista
+            return
+
+        def parse(text: str) -> float | None:
+            text = (text or "").strip().replace(",", ".")
+            return float(text) if text else None
+
+        try:
+            low, high = parse(form_data.get("low")), parse(form_data.get("high"))
+            async with Session() as session:
+                await services.update_thresholds(session, self.edit_sensor, low, high)
+        except ValueError as e:
+            msg = str(e)
+            self.edit_error = msg if "mínimo" in msg else "Introduce números válidos"
+            return
+        self.edit_open = False
+        await self.refresh()
+        return rx.toast.success("Umbrales actualizados")
