@@ -70,6 +70,20 @@ class ThresholdsIn(BaseModel):
     threshold_high: float | None = None
 
 
+class ParcelIn(BaseModel):
+    """Datos de un campo. En PUT solo se cambian los campos que se envían."""
+
+    name: str | None = Field(default=None, examples=["Bancal del río"])
+    crop: str | None = Field(default=None, examples=["Aguacate"])
+    location: str | None = Field(default=None, examples=["Motril (Granada)"])
+    geometry: dict | None = Field(
+        default=None,
+        description="Polígono GeoJSON con coordenadas [longitud, latitud]",
+        examples=[{"type": "Polygon", "coordinates": [[[-3.50, 36.73], [-3.49, 36.73],
+                                                       [-3.49, 36.74], [-3.50, 36.73]]]}],
+    )
+
+
 # ---------- Autenticación ----------
 
 
@@ -111,13 +125,51 @@ async def login(data: LoginIn):
 
 @api.get("/api/parcels")
 async def get_parcels():
-    """Lista de parcelas."""
+    """Lista de parcelas con su contorno (GeoJSON), superficie, nº de sensores y estado."""
     async with Session() as session:
-        parcels = await services.list_parcels(session)
-        return [
-            {"id": p.id, "name": p.name, "location": p.location, "crop": p.crop}
-            for p in parcels
-        ]
+        return await services.parcels_overview(session)
+
+
+@api.post("/api/parcels", status_code=201)
+async def post_parcel(data: ParcelIn, user: dict = Depends(current_user)):
+    """Crea un campo nuevo a partir de su contorno (requiere sesión)."""
+    if data.geometry is None:
+        raise HTTPException(400, "Falta la geometría del campo")
+    async with Session() as session:
+        try:
+            parcel = await services.create_parcel(
+                session, data.name or "", data.geometry, data.crop or "", data.location or ""
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return services.parcel_to_dict(parcel)
+
+
+@api.put("/api/parcels/{parcel_id}")
+async def put_parcel(parcel_id: int, data: ParcelIn, user: dict = Depends(current_user)):
+    """Cambia nombre, cultivo, ubicación o contorno de un campo (requiere sesión)."""
+    async with Session() as session:
+        try:
+            parcel = await services.update_parcel(
+                session, parcel_id, data.name, data.crop, data.location, data.geometry
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        if parcel is None:
+            raise HTTPException(404, "Campo no encontrado")
+        return services.parcel_to_dict(parcel)
+
+
+@api.delete("/api/parcels/{parcel_id}")
+async def delete_parcel(parcel_id: int, user: dict = Depends(current_user)):
+    """Borra un campo sin sensores (requiere sesión)."""
+    async with Session() as session:
+        try:
+            if not await services.delete_parcel(session, parcel_id):
+                raise HTTPException(404, "Campo no encontrado")
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
+        return {"ok": True}
 
 
 @api.get("/api/parcels/{parcel_id}/sensors")
