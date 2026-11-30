@@ -9,6 +9,11 @@ El agricultor o técnico ve de un vistazo la temperatura, la humedad del suelo, 
 humedad ambiente y la luminosidad de cada parcela. También ve la evolución de las
 últimas horas y recibe una alerta cuando un valor se sale del rango configurado.
 
+<p align="center">
+  <img src="docs/img/panel.jpg" alt="Panel de Agronova en ordenador" width="70%">
+  <img src="docs/img/panel-movil.jpg" alt="Panel de Agronova en móvil" width="22%">
+</p>
+
 ## Funcionalidades
 
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
@@ -152,4 +157,6 @@ Equipo **Agronova**, EFA El Soto (Chauchina, Granada).
 
 ## Licencia
 
-[GNU GPL v3 o posterior](LICENSE).
+Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la
+[GNU General Public License](LICENSE) publicada por la Free Software Foundation, versión 3 o
+(a tu elección) cualquier versión posterior.
