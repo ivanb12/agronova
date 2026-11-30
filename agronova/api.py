@@ -5,16 +5,21 @@
 Se monta dentro de la app de Reflex (ver `api_transformer` en agronova.py),
 así que funciona en el mismo puerto que el backend de Reflex (8000).
 Documentación interactiva: http://localhost:8000/docs
+
+Seguridad:
+- Enviar y leer datos de sensores es abierto (los sensores no inician sesión).
+- Marcar alertas y cambiar umbrales necesita un token: se obtiene con
+  POST /api/auth/login y se envía en la cabecera ``Authorization: Bearer <token>``.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import services
+from . import auth, services
 from .db import Session
 from .models import Sensor
 
@@ -51,6 +56,54 @@ class ReadingOut(BaseModel):
     type: str
     value: float
     unit: str
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class ThresholdsIn(BaseModel):
+    """Umbrales de un sensor. null = sin ese límite."""
+
+    threshold_low: float | None = None
+    threshold_high: float | None = None
+
+
+# ---------- Autenticación ----------
+
+
+def current_user(authorization: str | None = Header(default=None)) -> dict:
+    """Lee el token de la cabecera Authorization. Responde 401 si falta o no es válido."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "Falta el token (cabecera Authorization: Bearer ...)")
+    data = auth.read_token(authorization[7:].strip())
+    if data is None:
+        raise HTTPException(401, "Token no válido o caducado")
+    return data
+
+
+def require_tecnico(user: dict = Depends(current_user)) -> dict:
+    """Solo deja pasar a usuarios con rol técnico."""
+    if user.get("role") != "tecnico":
+        raise HTTPException(403, "Solo un técnico puede hacer esto")
+    return user
+
+
+@api.post("/api/auth/login")
+async def login(data: LoginIn):
+    """Devuelve un token para usar en los endpoints protegidos."""
+    async with Session() as session:
+        user = await auth.authenticate(session, data.username, data.password)
+    if user is None:
+        raise HTTPException(401, "Usuario o contraseña incorrectos")
+    return {
+        "token": auth.create_token(user),
+        "token_type": "bearer",
+        "username": user.username,
+        "role": user.role,
+        "expires_in": auth.TOKEN_HOURS * 3600,
+    }
 
 
 # ---------- Endpoints ----------
@@ -160,9 +213,25 @@ async def get_dashboard(parcel_id: int | None = None):
         }
 
 
+@api.put("/api/sensors/{sensor_id}/thresholds")
+async def put_thresholds(sensor_id: str, data: ThresholdsIn, user: dict = Depends(require_tecnico)):
+    """Cambia los umbrales de alerta de un sensor (solo técnico)."""
+    async with Session() as session:
+        try:
+            sensor = await services.update_thresholds(
+                session, sensor_id, data.threshold_low, data.threshold_high
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        if sensor is None:
+            raise HTTPException(404, f"Sensor '{sensor_id}' no existe")
+        return {"id": sensor.id, "threshold_low": sensor.threshold_low,
+                "threshold_high": sensor.threshold_high}
+
+
 @api.post("/api/alerts/{alert_id}/ack")
-async def ack_alert(alert_id: int):
-    """Marca una alerta como revisada."""
+async def ack_alert(alert_id: int, user: dict = Depends(current_user)):
+    """Marca una alerta como revisada (requiere sesión)."""
     async with Session() as session:
         if not await services.acknowledge_alert(session, alert_id):
             raise HTTPException(404, "Alerta no encontrada")
