@@ -33,7 +33,7 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 Requisitos: **Python 3.11 o superior** y git.
 
 ```bash
-git clone https://github.com/<usuario>/agronova.git
+git clone https://github.com/ivanb12/agronova.git
 cd agronova
 
 python -m venv .venv
