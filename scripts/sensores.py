@@ -13,6 +13,13 @@ PARCELAS = [
     {"id": 2, "name": "Invernadero El Soto", "location": "Chauchina (Granada)", "crop": "Tomate"},
 ]
 
+# Usuarios de ejemplo para la demo: (usuario, contraseña, rol).
+# Son credenciales de prueba; en una instalación real hay que cambiarlas.
+USUARIOS = [
+    ("agricultor", "agricultor123", "agricultor"),
+    ("tecnico", "tecnico123", "tecnico"),
+]
+
 # id, parcela, tipo, unidad, descripción, umbral bajo, umbral alto
 SENSORES = [
     ("t001", 1, "temperatura", "ºC", "Temperatura aire", 5.0, 35.0),

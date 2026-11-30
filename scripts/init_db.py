@@ -20,9 +20,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sqlalchemy.orm import Session  # noqa: E402
 
 from agronova.db import sync_engine  # noqa: E402
-from agronova.models import Alert, Base, Parcel, Sensor, SensorData  # noqa: E402
+from agronova.auth import hash_password  # noqa: E402
+from agronova.models import Alert, Base, Parcel, Sensor, SensorData, User  # noqa: E402
 from agronova.services import check_thresholds, utcnow  # noqa: E402
-from sensores import PARCELAS, SENSORES, valor_realista  # noqa: E402
+from sensores import PARCELAS, SENSORES, USUARIOS, valor_realista  # noqa: E402
 
 HORAS_HISTORICO = 48
 INTERVALO_MIN = 15
@@ -34,6 +35,13 @@ def main(reset: bool = False) -> None:
     Base.metadata.create_all(sync_engine)
 
     with Session(sync_engine) as session:
+        # Usuarios de ejemplo (se crean aunque la BD ya tuviera datos de antes)
+        if session.query(User).count() == 0:
+            for username, password, role in USUARIOS:
+                session.add(User(username=username, password_hash=hash_password(password), role=role))
+            session.commit()
+            print(f"Usuarios de ejemplo creados: {', '.join(u[0] for u in USUARIOS)}")
+
         if session.get(Parcel, 1):
             print("La base de datos ya tiene datos. Usa --reset para regenerarla.")
             return
