@@ -14,7 +14,16 @@ Añadid una entrada cada vez que terminéis algo importante.
 - **Problema:** Reflex no funcionaba con Python 3.10.0 (error `ForwardRef ... is_class`). **Solución:** usar Python 3.12.
 
 ### Próximos pasos
-- [ ] Login de usuarios (agricultor / técnico)
+- [x] Login de usuarios (agricultor / técnico)
 - [ ] Gestión de parcelas y sensores desde la web
 - [ ] Contenido útil para el agricultor (ideas de los compañeros de agraria/forestal)
 - [ ] Mejorar el diseño y preparar la presentación (16/12)
+
+## 30/11/2026 · Login y roles (rama `feature/login`)
+
+- Página de login. El panel ya no se ve sin iniciar sesión.
+- Contraseñas cifradas con PBKDF2 y dos usuarios de prueba: `agricultor` y `tecnico`.
+- El técnico puede cambiar los umbrales de alerta desde el panel. El agricultor no ve esa opción y, aunque lo intentara, el servidor no le deja.
+- API: `POST /api/auth/login` devuelve un token. Marcar alertas y cambiar umbrales lo exigen.
+- 5 pruebas nuevas: login, cifrado, token manipulado y permisos por rol.
+- Es el primer cambio que hacemos con rama + pull request, como piden las bases.
