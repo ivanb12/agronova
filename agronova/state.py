@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Estado de la interfaz: lo que ve el usuario y cómo se actualiza."""
 
 from __future__ import annotations

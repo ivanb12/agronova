@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Simulador de sensores: envía lecturas a la API como lo haría un sensor real.
 
 Hace un POST a /api/sensors/{sensor_id}/data por cada sensor cada N segundos.

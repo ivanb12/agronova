@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Lógica de negocio compartida por la API y por la interfaz.
 
 Aquí está todo lo que lee o escribe en la base de datos, para que

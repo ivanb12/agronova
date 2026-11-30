@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Tablas de la base de datos (siguen el esquema sugerido en las bases del reto)."""
 
 from __future__ import annotations

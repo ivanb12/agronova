@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Configuración de pytest: usa una base de datos temporal para no tocar agronova.db."""
 
 import os

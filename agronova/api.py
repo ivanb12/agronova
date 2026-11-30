@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """API REST de Agronova.
 
 Se monta dentro de la app de Reflex (ver `api_transformer` en agronova.py),

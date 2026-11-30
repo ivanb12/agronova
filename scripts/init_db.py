@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Crea la base de datos agronova.db con parcelas, sensores y 48 h de histórico.
 
 Uso (desde la carpeta del proyecto):

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Conexión a la base de datos.
 
 - `Session` (asíncrona) se usa dentro de la app: API y estados de Reflex.

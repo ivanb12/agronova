@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Datos de ejemplo y fórmulas de valores realistas (los usan init_db.py y simulador.py)."""
 
 from __future__ import annotations
