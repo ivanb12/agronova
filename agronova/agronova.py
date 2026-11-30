@@ -5,7 +5,9 @@
 import reflex as rx
 
 from .api import api
-from .state import RANGES, AlertItem, AuthState, DashboardState, SensorCard
+from .db import upgrade_schema
+from .pages.mapa import mapa_content
+from .state import RANGES, AlertItem, AuthState, DashboardState, MapState, SensorCard
 
 VERDE = "grass"  # color principal (el tema se define en rxconfig.py)
 
@@ -22,19 +24,43 @@ def sensor_icon(sensor_type) -> rx.Component:
     )
 
 
-def navbar() -> rx.Component:
+def nav_link(text: str, icon: str, href: str) -> rx.Component:
+    """Enlace del menú superior; se resalta si es la página actual."""
+    active = rx.State.router.page.path == href
+    return rx.link(
+        rx.button(
+            rx.icon(icon, size=16),
+            rx.text(text, display=["none", "block"]),
+            variant=rx.cond(active, "soft", "ghost"),
+            color_scheme=rx.cond(active, VERDE, "gray"),
+            size="2",
+        ),
+        href=href,
+    )
+
+
+def navbar(updated: rx.Var | str = "") -> rx.Component:
     return rx.hstack(
         rx.hstack(
             rx.icon("leaf", size=28, color=rx.color(VERDE, 9)),
-            rx.heading("Agronova", size="6"),
+            rx.heading("Agronova", size="6", display=["none", "none", "block"]),
             align="center",
             spacing="2",
         ),
+        rx.hstack(
+            nav_link("Panel", "layout-dashboard", "/"),
+            nav_link("Mapa", "map", "/mapa"),
+            spacing="1",
+            margin_left="1em",
+        ),
         rx.spacer(),
         rx.hstack(
-            rx.text(
-                "Actualizado ", DashboardState.last_update,
-                size="1", color_scheme="gray", display=["none", "none", "block"],
+            rx.cond(
+                updated != "",
+                rx.text(
+                    "Actualizado ", updated,
+                    size="1", color_scheme="gray", display=["none", "none", "block"],
+                ),
             ),
             rx.color_mode.button(),
             user_menu(),
@@ -58,7 +84,7 @@ def user_menu() -> rx.Component:
         rx.menu.trigger(
             rx.button(
                 rx.icon("circle-user", size=18),
-                rx.text(AuthState.username, display=["none", "block"]),
+                rx.text(AuthState.username, display=["none", "none", "block"]),
                 variant="soft",
                 size="2",
             )
@@ -274,12 +300,21 @@ def thresholds_dialog() -> rx.Component:
 
 def index() -> rx.Component:
     return rx.box(
-        navbar(),
+        navbar(DashboardState.last_update),
         thresholds_dialog(),
         # Refresca los datos cada 5 segundos (tiempo casi real)
         rx.moment(interval=5000, on_change=DashboardState.refresh, display="none"),
         rx.vstack(
             parcel_selector(),
+            rx.cond(
+                DashboardState.cards.length() == 0,
+                rx.callout(
+                    "Este campo todavía no tiene sensores. Cuando se instalen, "
+                    "sus datos aparecerán aquí.",
+                    icon="info",
+                    width="100%",
+                ),
+            ),
             rx.grid(
                 rx.foreach(DashboardState.cards, sensor_card),
                 columns=rx.breakpoints(initial="1", sm="2", lg="4"),
@@ -350,8 +385,17 @@ def login() -> rx.Component:
     )
 
 
+def mapa() -> rx.Component:
+    """Página del mapa de campos (contenido en pages/mapa.py)."""
+    return rx.box(navbar(), mapa_content())
+
+
+# Si la base de datos es de una versión anterior, añade las tablas/columnas nuevas.
+upgrade_schema()
+
 # La API REST se monta dentro del backend de Reflex (puerto 8000).
 app = rx.App(api_transformer=api)
 app.add_page(index, title="Agronova · Panel", on_load=DashboardState.load)
+app.add_page(mapa, route="/mapa", title="Agronova · Mapa de campos", on_load=MapState.load)
 app.add_page(login, route="/login", title="Agronova · Entrar",
              on_load=AuthState.redirect_if_logged_in)
