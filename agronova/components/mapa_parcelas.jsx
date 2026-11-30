@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
+//
+// Mapa interactivo de campos (React + Leaflet + Geoman).
+// Se usa desde Python con el componente MapaParcelas (agronova/components/mapa.py).
+//
+// Props que recibe desde Reflex:
+//   parcels    lista de {id, name, crop, area_ha, status, geometry (GeoJSON)}
+//   selectedId id del campo seleccionado (se resalta y el mapa se centra en él)
+//   canEdit    si true, muestra las herramientas para dibujar y editar
+// Eventos que envía a Reflex:
+//   onCreate(geometry)        al terminar de dibujar un campo nuevo
+//   onSelect(id)              al hacer clic en un campo
+//   onEdit({id, geometry})    al terminar de mover vértices de un campo
+
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import "@geoman-io/leaflet-geoman-free";
+import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
+
+const COLORS = {
+  ok: "#46a758",
+  alerta: "#e5484d",
+  sin_sensores: "#8b8d98",
+};
+
+// Centro inicial: provincia de Granada
+const START = { center: [37.0, -3.6], zoom: 9 };
+// Por debajo de este zoom se muestran puntos en vez de solo los contornos
+const MARKERS_MAX_ZOOM = 14;
+
+function escapeHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+export function MapaParcelas({
+  parcels = [],
+  selectedId = 0,
+  canEdit = false,
+  height = "520px",
+  onCreate,
+  onSelect,
+  onEdit,
+}) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const groupRef = useRef(null);
+  const markersRef = useRef(null);
+  const layersById = useRef({});
+  const fittedRef = useRef(false);
+  // Guardamos los callbacks en una ref para que los listeners de Leaflet usen siempre los últimos
+  const callbacks = useRef({});
+  callbacks.current = { onCreate, onSelect, onEdit };
+
+  // 1) Crear el mapa una sola vez
+  useEffect(() => {
+    const map = L.map(containerRef.current, { ...START, zoomControl: true });
+
+    const satelite = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution: "Imágenes &copy; Esri" },
+    );
+    const callejero = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
+    });
+    satelite.addTo(map);
+    L.control.layers({ "Satélite": satelite, "Mapa": callejero }, {}, { position: "topright" }).addTo(map);
+    L.control.scale({ imperial: false }).addTo(map);
+
+    groupRef.current = L.featureGroup().addTo(map);
+    // Puntos en el centro de cada campo: solo se ven con el mapa alejado,
+    // porque a esa escala los polígonos son demasiado pequeños.
+    markersRef.current = L.layerGroup();
+    const toggleMarkers = () => {
+      if (map.getZoom() < MARKERS_MAX_ZOOM) markersRef.current.addTo(map);
+      else markersRef.current.remove();
+    };
+    map.on("zoomend", toggleMarkers);
+    toggleMarkers();
+
+    map.pm.setLang("es");
+    map.pm.setGlobalOptions({
+      allowSelfIntersection: false,
+      pathOptions: { color: "#ffd60a", weight: 3 },
+    });
+
+    // Campo nuevo dibujado: se lo pasamos a Python y quitamos la capa temporal
+    map.on("pm:create", (e) => {
+      const geometry = e.layer.toGeoJSON().geometry;
+      map.removeLayer(e.layer);
+      callbacks.current.onCreate?.(geometry);
+    });
+
+    mapRef.current = map;    // En layouts flex el tamaño real llega un poco después
+    const timer = setTimeout(() => map.invalidateSize(), 250);
+    return () => {
+      clearTimeout(timer);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // 2) Herramientas de dibujo solo si el usuario puede editar
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.pm.removeControls();
+    if (canEdit) {
+      map.pm.addControls({
+        position: "topleft",
+        drawPolygon: true,
+        drawRectangle: true,
+        drawMarker: false,
+        drawCircleMarker: false,
+        drawPolyline: false,
+        drawCircle: false,
+        drawText: false,
+        editMode: true,
+        dragMode: false,
+        cutPolygon: false,
+        removalMode: false,
+        rotateMode: false,
+      });
+    }
+  }, [canEdit]);
+
+  // 3) Dibujar los campos (solo cuando cambian de verdad, para no cortar una edición)
+  const parcelsKey = JSON.stringify(parcels);
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = groupRef.current;
+    if (!map || !group) return;
+    group.clearLayers();
+    markersRef.current.clearLayers();
+    layersById.current = {};
+
+    parcels.forEach((p) => {
+      if (!p.geometry) return;
+      const color = COLORS[p.status] ?? COLORS.ok;
+      L.geoJSON(p.geometry).eachLayer((layer) => {
+        layer.setStyle({ color, weight: 2, fillColor: color, fillOpacity: 0.3 });
+        layer.bindTooltip(
+          `<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.crop || "Sin cultivo")}` +
+            (p.area_ha != null ? ` · ${p.area_ha} ha` : ""),
+          { sticky: true },
+        );
+        layer.on("click", () => callbacks.current.onSelect?.(p.id));
+        // pm:update se lanza al terminar de editar el contorno
+        layer.on("pm:update", (e) => {
+          callbacks.current.onEdit?.({ id: p.id, geometry: e.layer.toGeoJSON().geometry });
+        });
+        layer.agronovaColor = color; // color normal, para restaurarlo al deseleccionar
+        group.addLayer(layer);
+        layersById.current[p.id] = layer;
+
+        const marker = L.circleMarker(layer.getBounds().getCenter(), {
+          radius: 8, color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 1,
+        });
+        marker.bindTooltip(escapeHtml(p.name), { direction: "top", offset: [0, -8] });
+        marker.on("click", () => callbacks.current.onSelect?.(p.id));
+        markersRef.current.addLayer(marker);
+      });
+    });
+
+    // La primera vez, encuadrar todos los campos
+    if (!fittedRef.current && group.getLayers().length > 0) {
+      map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 17 });
+      fittedRef.current = true;
+    }
+  }, [parcelsKey]);
+
+  // 4) Resaltar y centrar el campo seleccionado
+  useEffect(() => {
+    const map = mapRef.current;
+    Object.entries(layersById.current).forEach(([id, layer]) => {
+      const selected = Number(id) === selectedId;
+      layer.setStyle({
+        color: selected ? "#ffd60a" : layer.agronovaColor,
+        weight: selected ? 4 : 2,
+      });
+      if (selected && map) {
+        layer.bringToFront();
+        map.flyToBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17, duration: 0.6 });
+      }
+    });
+  }, [selectedId, parcelsKey]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{ width: "100%", height, borderRadius: "12px", overflow: "hidden", zIndex: 0 }}
+    />
+  );
+}
