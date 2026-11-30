@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Reflex (se generan al ejecutar)
+.states
+.web
+reflex.lock
+assets/external/
+
+# Base de datos local (se crea con: python scripts/init_db.py)
+*.db
+
+# Editores / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
