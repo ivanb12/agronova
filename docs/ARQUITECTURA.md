@@ -30,6 +30,9 @@ de la interfaz como la API REST. La API se monta con `rx.App(api_transformer=api
 | `api.py` | Endpoints REST. Son finos: validan el JSON y llaman a `services`. |
 | `state.py` | Estado de la interfaz. También llama a `services`, nunca hace SQL directamente. |
 | `agronova.py` | Componentes visuales: tarjetas, gráfica, alertas. |
+| `pages/mapa.py` | Página del mapa: lista de campos y diálogos de crear, editar y borrar. |
+| `components/mapa_parcelas.jsx` + `mapa.py` | Mapa en React. El `.py` lo envuelve para usarlo desde Python. |
+| `geo.py` | Validación de polígonos GeoJSON y cálculo de superficie, sin librerías externas. |
 
 **Por qué así:** la API y la interfaz comparten `services.py`, así que la lógica
 (por ejemplo, cuándo salta una alerta) está en un solo sitio. Además, el trabajo se
@@ -46,6 +49,22 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - **Tiempo real por sondeo**: la interfaz relee los datos cada 5 s (`rx.moment` con `interval`). Es simple y fiable. Un WebSocket propio (`/ws/parcels/{id}`, opcional en las bases) sería una mejora futura.
 - **Formato JSON del reto**: el POST acepta exactamente el JSON de ejemplo de las bases (`sensor_id`, `timestamp`, `type`, `value`, `unit`). Solo `value` es obligatorio.
 
+## Mapa de campos
+
+- **Leaflet + Geoman** (software libre) en un componente React propio (`mapa_parcelas.jsx`). Reflex lo
+  integra con `rx.NoSSRComponent`, porque Leaflet necesita el navegador, y con `rx.asset(..., shared=True)`.
+  Las dependencias de npm se declaran en `lib_dependencies` y Reflex las instala solo.
+- **Flujo**: el usuario dibuja → el mapa lanza `on_create(geometry)` → `MapState.on_draw` valida el polígono y
+  abre el diálogo → `services.create_parcel` lo guarda. Editar vértices lanza `on_edit({id, geometry})`.
+- **Formato**: cada contorno se guarda como **GeoJSON** (`parcels.geometry`), el estándar que usan todos los
+  SIG (QGIS, Google Earth, SIGPAC...). Así se puede exportar o importar fácilmente.
+- **Superficie**: se calcula en el servidor (`geo.area_ha`) con la fórmula del área sobre la esfera.
+  El error es de menos del 1 % para el tamaño de una parcela.
+- **Migración**: `db.upgrade_schema()` añade las columnas nuevas a una `agronova.db` antigua al arrancar,
+  sin borrar datos.
+- **Rendimiento**: el mapa solo vuelve a dibujar los campos cuando cambian de verdad (compara el JSON),
+  para no interrumpir al usuario mientras edita.
+
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.
@@ -57,6 +76,7 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 
 - Asignar parcelas a cada agricultor (que cada uno vea solo las suyas).
 - Clave de API por sensor para el envío de datos.
-- Alta, edición y borrado de parcelas y sensores desde la web.
+- Colocar los sensores en el mapa, dentro de su campo.
+- Importar contornos desde SIGPAC o desde un fichero GeoJSON/KML.
 - Selector de fechas libre para el histórico.
 - Recomendaciones agronómicas según los datos (por ejemplo, riego cuando baja la humedad del suelo).

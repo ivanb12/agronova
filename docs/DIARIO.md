@@ -15,7 +15,8 @@ Añadid una entrada cada vez que terminéis algo importante.
 
 ### Próximos pasos
 - [x] Login de usuarios (agricultor / técnico)
-- [ ] Gestión de parcelas y sensores desde la web
+- [x] Gestión de campos desde un mapa
+- [ ] Gestión de sensores desde la web
 - [ ] Contenido útil para el agricultor (ideas de los compañeros de agraria/forestal)
 - [ ] Mejorar el diseño y preparar la presentación (16/12)
 
@@ -27,3 +28,18 @@ Añadid una entrada cada vez que terminéis algo importante.
 - API: `POST /api/auth/login` devuelve un token. Marcar alertas y cambiar umbrales lo exigen.
 - 5 pruebas nuevas: login, cifrado, token manipulado y permisos por rol.
 - Es el primer cambio que hacemos con rama + pull request, como piden las bases.
+
+## 30/11/2026 · Mapa interactivo de campos (rama `feature/mapa`)
+
+- Nueva pestaña **Mapa** con vista satélite. Se dibuja el contorno de cada campo y la superficie (ha)
+  se calcula sola. También se puede editar la forma, cambiar nombre y cultivo, o borrar el campo.
+- Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas, gris si no tiene sensores.
+  Con el mapa alejado se ven como puntos.
+- Primer componente de React propio dentro de Reflex (Leaflet + Geoman).
+- API: crear, editar y borrar campos (`POST`/`PUT`/`DELETE /api/parcels`).
+- La base de datos se actualiza sola al arrancar (columnas `geometry` y `area_ha`).
+- 6 pruebas nuevas: cálculo de superficie, polígonos no válidos, crear, editar y borrar, y que no deje
+  borrar un campo con sensores.
+- **Problema:** al editar contornos, uno de los campos no mostraba sus vértices. Guardábamos el color en
+  `layer.feature` y Geoman lo usa para convertir la capa a GeoJSON. **Solución:** guardar el color en
+  otra propiedad.
