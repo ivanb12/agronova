@@ -1,24 +1,29 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
-"""Datos de ejemplo y fórmulas de valores realistas (los usan init_db.py y simulador.py)."""
+"""Datos de ejemplo: campos, sensores, usuarios y error de medida de los sensores.
+
+Los valores de los sensores salen del modelo de clima de clima.py (sin internet).
+"""
 
 from __future__ import annotations
 
-import math
 import random
-from datetime import datetime
 
-# Contornos aproximados de ejemplo (GeoJSON: [longitud, latitud])
+# Dos invernaderos en zonas con clima muy distinto (GeoJSON: [longitud, latitud]):
+# - Carchuna (Motril), en la Costa Tropical: inviernos suaves, tomate cherry.
+# - Chauchina, en la Vega de Granada: heladas en invierno, lechuga.
 PARCELAS = [
     {
-        "id": 1, "name": "Finca Los Aguacates", "location": "Motril (Granada)", "crop": "Aguacate",
+        "id": 1, "name": "Invernadero Carchuna", "location": "Carchuna, Motril (Granada)",
+        "crop": "Tomate cherry", "zona": "costa",
         "geometry": {"type": "Polygon", "coordinates": [[
-            [-3.5062, 36.7358], [-3.5041, 36.7362], [-3.5036, 36.7349],
-            [-3.5049, 36.7341], [-3.5065, 36.7346], [-3.5062, 36.7358],
+            [-3.4436, 36.7051], [-3.4418, 36.7053], [-3.4416, 36.7041],
+            [-3.4434, 36.7039], [-3.4436, 36.7051],
         ]]},
     },
     {
-        "id": 2, "name": "Invernadero El Soto", "location": "Chauchina (Granada)", "crop": "Tomate",
+        "id": 2, "name": "Invernadero El Soto", "location": "Chauchina (Granada)",
+        "crop": "Lechuga", "zona": "vega",
         "geometry": {"type": "Polygon", "coordinates": [[
             [-3.7712, 37.1986], [-3.7698, 37.1986], [-3.7698, 37.1979],
             [-3.7712, 37.1979], [-3.7712, 37.1986],
@@ -35,39 +40,36 @@ USUARIOS = [
 ]
 
 # id, parcela, tipo, unidad, descripción, umbral bajo, umbral alto
+# Todos los sensores están DENTRO del invernadero. Umbrales aproximados
+# (revisar con los compañeros de agraria):
+# - Tomate: por debajo de ~10 ºC deja de crecer; por encima de ~32 ºC cuaja mal.
+# - Lechuga: aguanta el frío, pero por debajo de ~2 ºC se hiela; con > 28 ºC se espiga.
+# - Humedad del suelo en % de agua en volumen: por debajo de ~18-20 % la planta pasa sed;
+#   por encima de ~40 % hay encharcamiento.
+# - Humedad ambiente > 95 % mucho rato favorece hongos (botritis, mildiu); < 35 % estresa
+#   a la planta (en un día soleado con las ventanas abiertas es normal bajar a ~40 %).
 SENSORES = [
-    ("t001", 1, "temperatura", "ºC", "Temperatura aire", 5.0, 35.0),
-    ("hs001", 1, "humedad_suelo", "%", "Humedad suelo", 25.0, 80.0),
-    ("l001", 1, "luminosidad", "lx", "Luminosidad", None, None),
-    ("ha001", 1, "humedad_ambiental", "%", "Humedad ambiente", 30.0, 90.0),
-    ("t002", 2, "temperatura", "ºC", "Temperatura invernadero", 10.0, 32.0),
-    ("hs002", 2, "humedad_suelo", "%", "Humedad sustrato", 35.0, 85.0),
-    ("l002", 2, "luminosidad", "lx", "Luminosidad", None, None),
-    ("ha002", 2, "humedad_ambiental", "%", "Humedad ambiente", 40.0, 90.0),
+    ("t001", 1, "temperatura", "ºC", "Temperatura interior", 10.0, 32.0),
+    ("hs001", 1, "humedad_suelo", "%", "Humedad suelo (% vol.)", 20.0, 40.0),
+    ("l001", 1, "luminosidad", "lx", "Luz interior", None, None),
+    ("ha001", 1, "humedad_ambiental", "%", "Humedad interior", 35.0, 95.0),
+    ("t002", 2, "temperatura", "ºC", "Temperatura interior", 2.0, 28.0),
+    ("hs002", 2, "humedad_suelo", "%", "Humedad suelo (% vol.)", 18.0, 40.0),
+    ("l002", 2, "luminosidad", "lx", "Luz interior", None, None),
+    ("ha002", 2, "humedad_ambiental", "%", "Humedad interior", 35.0, 95.0),
 ]
 
+# Pequeño error de medida de un sensor real (desviación típica) para que los datos
+# no salgan "perfectos" como los de un modelo matemático.
+RUIDO = {"temperatura": 0.15, "humedad_ambiental": 0.8, "humedad_suelo": 0.2, "luminosidad": 0.02}
 
-def valor_realista(tipo: str, momento: datetime, parcela: int = 1) -> float:
-    """Genera un valor creíble según el tipo de sensor y la hora del día (UTC)."""
-    hora = momento.hour + momento.minute / 60
-    # Curva diaria: mínimo ~6h, máximo ~15h (valor entre -1 y 1)
-    ciclo = math.sin((hora - 9) / 24 * 2 * math.pi)
-    invernadero = parcela == 2
 
-    if tipo == "temperatura":
-        base = 22 if invernadero else 18
-        return round(base + 8 * ciclo + random.uniform(-1, 1), 1)
-    if tipo == "humedad_suelo":
-        # Baja poco a poco durante el día (evaporación)
-        base = 55 if invernadero else 45
-        return round(base - 10 * ciclo + random.uniform(-2, 2), 1)
-    if tipo == "humedad_ambiental":
-        base = 70 if invernadero else 60
-        return round(base - 20 * ciclo + random.uniform(-3, 3), 1)
+def con_ruido(tipo: str, valor: float) -> float:
+    """Añade el error de medida típico de un sensor (relativo en la luminosidad)."""
+    sigma = RUIDO.get(tipo, 0)
     if tipo == "luminosidad":
-        if hora < 7 or hora > 19:
-            return round(random.uniform(0, 20), 0)
-        sol = math.sin((hora - 7) / 12 * math.pi)
-        maximo = 40000 if invernadero else 80000
-        return round(max(0.0, maximo * sol + random.uniform(-2000, 2000)), 0)
-    return round(random.uniform(0, 100), 1)
+        return round(max(0.0, valor * (1 + random.gauss(0, sigma))), 0)
+    valor = valor + random.gauss(0, sigma)
+    if tipo.startswith("humedad"):
+        valor = min(max(valor, 0.0), 100.0)  # un porcentaje no puede salir de 0-100
+    return round(valor, 1)

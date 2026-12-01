@@ -13,7 +13,7 @@ from agronova.services import check_thresholds
 
 @pytest.fixture(scope="module")
 def client():
-    init_db.main(reset=True, usar_meteo=False)  # las pruebas no dependen de internet
+    init_db.main(reset=True)
     with TestClient(api) as c:
         yield c
 
