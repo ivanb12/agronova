@@ -369,7 +369,7 @@ def login() -> rx.Component:
                     width="100%",
                 ),
                 rx.text(
-                    "Demo: agricultor / agricultor123 · tecnico / tecnico123",
+                    "Demo: usuario admin · contraseña admin",
                     size="1", color_scheme="gray",
                 ),
                 spacing="4",

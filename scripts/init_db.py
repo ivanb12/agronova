@@ -38,12 +38,14 @@ def main(reset: bool = False) -> None:
     upgrade_schema()  # crea tablas y añade columnas nuevas si la BD es antigua
 
     with Session(sync_engine) as session:
-        # Usuarios de ejemplo (se crean aunque la BD ya tuviera datos de antes)
-        if session.query(User).count() == 0:
-            for username, password, role in USUARIOS:
-                session.add(User(username=username, password_hash=hash_password(password), role=role))
-            session.commit()
-            print(f"Usuarios de ejemplo creados: {', '.join(u[0] for u in USUARIOS)}")
+        # Usuarios de ejemplo: se crean los que falten (aunque la BD ya tuviera datos)
+        existentes = {u for (u,) in session.query(User.username)}
+        nuevos = [u for u in USUARIOS if u[0] not in existentes]
+        for username, password, role in nuevos:
+            session.add(User(username=username, password_hash=hash_password(password), role=role))
+        session.commit()
+        if nuevos:
+            print(f"Usuarios de ejemplo creados: {', '.join(u[0] for u in nuevos)}")
 
         # Contornos de las parcelas de ejemplo (por si la BD es de antes del mapa)
         for p in PARCELAS:

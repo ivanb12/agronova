@@ -179,3 +179,11 @@ def test_campo_sin_nombre_o_geometria_mala(client):
                        headers=headers).status_code == 400
     assert client.post("/api/parcels", json={"name": "X", "geometry": {"type": "Point"}},
                        headers=headers).status_code == 400
+
+
+def test_usuario_admin(client):
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert r.status_code == 200 and r.json()["role"] == "tecnico"
+    headers = {"Authorization": f"Bearer {r.json()['token']}"}
+    body = {"threshold_low": 5, "threshold_high": 35}
+    assert client.put("/api/sensors/t001/thresholds", json=body, headers=headers).status_code == 200

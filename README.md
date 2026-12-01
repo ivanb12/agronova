@@ -79,10 +79,11 @@ Un campo que tiene sensores no se puede borrar, para no perder sus datos por err
 
 ### Usuarios de prueba
 
-`init_db.py` crea dos usuarios para la demo:
+`init_db.py` crea estos usuarios para la demo:
 
 | Usuario | Contraseña | Rol | Puede |
 |---|---|---|---|
+| **`admin`** | **`admin`** | Técnico | Todo (cuenta principal para la demo) |
 | `agricultor` | `agricultor123` | Agricultor | Ver el panel y marcar alertas como revisadas |
 | `tecnico` | `tecnico123` | Técnico | Lo anterior y además cambiar los umbrales de los sensores |
 

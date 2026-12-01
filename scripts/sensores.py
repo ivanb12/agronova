@@ -29,6 +29,7 @@ PARCELAS = [
 # Usuarios de ejemplo para la demo: (usuario, contraseña, rol).
 # Son credenciales de prueba; en una instalación real hay que cambiarlas.
 USUARIOS = [
+    ("admin", "admin", "tecnico"),  # cuenta principal para la demo: todos los permisos
     ("agricultor", "agricultor123", "agricultor"),
     ("tecnico", "tecnico123", "tecnico"),
 ]
