@@ -24,6 +24,7 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
 - 📈 **Histórico** por sensor (6 h, 24 h y 48 h) con gráfica.
 - ⚠️ **Alertas** cuando un valor sale de los umbrales mínimo y máximo del sensor. Se pueden marcar como revisadas.
+- 🌦️ **Datos realistas**: los sensores de demostración usan el **tiempo real** de Motril y de Chauchina, que llega de [Open-Meteo](https://open-meteo.com). Así se ve el clima subtropical de la costa frente a las heladas de la Vega.
 - 🔌 **API REST** para que los sensores (o el simulador) envíen datos en JSON.
 - 📱 **Diseño responsivo**: ordenador, tableta y móvil. Tiene modo claro y oscuro.
 
@@ -53,7 +54,7 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-python scripts/init_db.py      # crea agronova.db con 2 parcelas, 8 sensores y 48 h de datos
+python scripts/init_db.py      # crea agronova.db con 2 campos, 8 sensores y 48 h de datos REALES
 ```
 
 ## Ejecución
@@ -93,11 +94,39 @@ Un campo que tiene sensores no se puede borrar, para no perder sus datos por err
 Para simular sensores enviando datos en directo, abre **otra terminal** con el entorno activado:
 
 ```bash
-python scripts/simulador.py                 # envía una lectura por sensor cada 5 s
-python scripts/simulador.py --intervalo 2   # más rápido
+python scripts/simulador.py                     # datos reales de Open-Meteo, una lectura por sensor cada 5 s
+python scripts/simulador.py --intervalo 2       # más rápido
+python scripts/simulador.py --anomalias 0.05    # mete un 5 % de valores fuera de rango para ver alertas
+python scripts/simulador.py --fuente inventada  # sin internet
 ```
 
-El simulador mete de vez en cuando valores fuera de rango para que salten alertas.
+#### De dónde salen los datos
+
+No tenemos sensores físicos, así que los simulamos con datos **reales**:
+
+1. El simulador pide a la API los campos y sus sensores, y calcula el centro de cada campo a partir
+   de su contorno en el mapa.
+2. Para esas coordenadas pide a [Open-Meteo](https://open-meteo.com) el tiempo actual, como mucho
+   cada 10 minutos. Es gratis y no necesita clave.
+3. Convierte cada dato a lo que mediría nuestro sensor y le añade el pequeño error de medida de un
+   sensor real:
+
+| Sensor | Dato de Open-Meteo | Conversión |
+|---|---|---|
+| Temperatura | `temperature_2m` | °C |
+| Humedad ambiente | `relative_humidity_2m` | % |
+| Humedad del suelo | `soil_moisture_9_to_27cm` (zona de raíces) | m³/m³ × 100 → % de agua en volumen |
+| Luminosidad | `shortwave_radiation` | W/m² × 120 → lux |
+
+Si el nombre del campo contiene «Invernadero», se aproxima el efecto del plástico:
+**+6 °C de día y +3 °C de noche, +10 % de humedad, 65 % de la luz y +10 puntos de humedad de suelo**
+(por el riego por goteo).
+
+`init_db.py` hace lo mismo con los datos horarios de las últimas 48 h. Sin internet, o con
+`--sin-internet`, usa valores inventados.
+
+Una alerta se crea al empezar un episodio, por ejemplo cuando el invernadero baja de 8 °C. No se
+vuelve a crear en cada lectura mientras siga pendiente de revisar.
 
 Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 
@@ -161,9 +190,9 @@ curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2
 
 | Id | Parcela | Tipo | Unidad | Rango OK |
 |---|---|---|---|---|
-| t001 / t002 | 1 / 2 | temperatura | ºC | 5–35 / 10–32 |
-| hs001 / hs002 | 1 / 2 | humedad_suelo | % | 25–80 / 35–85 |
-| ha001 / ha002 | 1 / 2 | humedad_ambiental | % | 30–90 / 40–90 |
+| t001 / t002 | 1 / 2 | temperatura | ºC | 3–35 (aguacate) / 8–32 (tomate) |
+| hs001 / hs002 | 1 / 2 | humedad_suelo | % vol. | 12–40 / 20–45 |
+| ha001 / ha002 | 1 / 2 | humedad_ambiental | % | 20–95 / 40–95 (hongos) |
 | l001 / l002 | 1 / 2 | luminosidad | lx | sin umbrales |
 
 ## Estructura del proyecto
@@ -184,7 +213,8 @@ agronova/
 └── db.py           # Conexión a SQLite
 scripts/
 ├── init_db.py      # Crea la BD con datos de ejemplo
-├── simulador.py    # Simula sensores enviando datos a la API
+├── simulador.py    # Simula sensores con datos reales de Open-Meteo y los envía a la API
+├── meteo.py        # Cliente de Open-Meteo y conversión a valores de sensor
 └── sensores.py     # Parcelas, sensores y generador de valores realistas
 tests/              # Pruebas con pytest
 docs/               # Arquitectura y diario del proyecto
@@ -207,6 +237,10 @@ Usan una base de datos temporal y no tocan `agronova.db`.
 ## Equipo
 
 Equipo **Agronova**, EFA El Soto (Chauchina, Granada).
+
+## Créditos de datos
+
+Datos meteorológicos de [Open-Meteo.com](https://open-meteo.com/), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Licencia
 

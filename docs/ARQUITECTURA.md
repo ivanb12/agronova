@@ -65,6 +65,23 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - **Rendimiento**: el mapa solo vuelve a dibujar los campos cuando cambian de verdad (compara el JSON),
   para no interrumpir al usuario mientras edita.
 
+## Datos de sensores realistas (Open-Meteo)
+
+- No tenemos sensores físicos. Los simulamos con el **tiempo real** de cada campo, que da
+  [Open-Meteo](https://open-meteo.com): API libre, sin clave, con datos CC BY 4.0 y resolución de
+  15 min. Se consulta con el centro del polígono del campo.
+- Elegimos Open-Meteo frente a **RIA** (IFAPA, Junta de Andalucía) y **AEMET**. RIA tiene estaciones
+  reales cerca (Almuñécar, para Motril, y Pinos Puente, para Chauchina), pero solo publica datos
+  **diarios**. AEMET necesita registro y clave. RIA da la ET₀, que puede servir más adelante para
+  recomendar el riego.
+- `scripts/meteo.py` pide los datos y los convierte a unidades de sensor, con un ajuste aproximado
+  para invernaderos. `sensores.con_ruido()` añade el error de medida típico de un sensor.
+- El simulador **descubre los sensores a través de la API**, así que funciona igual con campos nuevos.
+  Todo entra por `POST /api/sensors/{id}/data`, como entraría un sensor real.
+- **Alertas por episodio**: si un sensor ya tiene una alerta pendiente del mismo tipo, no se crea otra.
+  Así una helada de toda la noche genera una alerta, no 40.
+- Las pruebas no usan internet (`init_db.main(usar_meteo=False)`).
+
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.

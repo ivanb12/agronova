@@ -43,3 +43,16 @@ Añadid una entrada cada vez que terminéis algo importante.
 - **Problema:** al editar contornos, uno de los campos no mostraba sus vértices. Guardábamos el color en
   `layer.feature` y Geoman lo usa para convertir la capa a GeoJSON. **Solución:** guardar el color en
   otra propiedad.
+
+## 01/12/2026 · Datos realistas con Open-Meteo (rama `feature/open-meteo`)
+
+- **Problema:** los datos inventados no se parecían al clima real. Salían 40 °C en Motril en
+  diciembre (en noviembre real: 10–18 °C).
+- Buscamos APIs: **Open-Meteo** (tiempo real, gratis y sin clave), **RIA** de la Junta (estaciones
+  reales pero datos diarios) y **AEMET** (necesita clave). Elegimos Open-Meteo para el tiempo real.
+- El histórico inicial y el simulador usan ya el tiempo real de Motril y de Chauchina, con un ajuste
+  aproximado para el invernadero.
+- Umbrales con criterio agronómico: aguacate de 3 a 35 °C, tomate de 8 a 32 °C, y humedad del suelo
+  en % de agua en volumen.
+- Las alertas ya no se repiten en cada lectura: una por episodio.
+- 4 pruebas nuevas (conversión de unidades, invernadero, interpolación y alertas sin repetir).

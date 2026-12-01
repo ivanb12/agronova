@@ -328,6 +328,14 @@ def index() -> rx.Component:
                 spacing="4",
                 width="100%",
             ),
+            # Atribución obligatoria por la licencia CC BY 4.0 de Open-Meteo
+            rx.text(
+                "Sensores de demostración con datos meteorológicos reales de ",
+                rx.link("Open-Meteo.com", href="https://open-meteo.com/", is_external=True),
+                " (CC BY 4.0).",
+                size="1",
+                color_scheme="gray",
+            ),
             spacing="5",
             padding=["1em", "1em", "2em"],
             max_width="1280px",
