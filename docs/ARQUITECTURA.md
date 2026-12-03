@@ -90,12 +90,33 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
   Vega es más fría en invierno y más calurosa en verano, dentro hace más calor que fuera, el riego
   sube la humedad del suelo, etc.
 
+## Diseño de la interfaz
+
+- **Panel profesional claro**: barra lateral con el menú y los invernaderos (con un punto de
+  color según su estado), tarjetas grandes por sensor, gráfica principal con la franja de valores
+  correctos, alertas con consejos y un resumen de 24 h. En el móvil, la barra lateral pasa a ser
+  una barra superior.
+- **Un color por tipo de sensor**, igual en tarjetas, gráficas y tabla: temperatura en naranja,
+  humedad ambiente en azul, suelo en verde y luz en ámbar. El rojo indica un valor alto y el azul
+  uno bajo.
+- Los colores y la tipografía (Plus Jakarta Sans) están definidos como variables en
+  `assets/agronova.css`. El logo y los colores de marca salen del logo del equipo
+  (`docs/img/logo-original.png`).
+- Cuidado con los puntos de corte: las props de Radix (`columns`, `direction`) usan
+  xs = 520 px, sm = 768 px y md = 1024 px. Las listas de estilo (`display=[...]`) usan los de
+  Reflex (30em, 48em, 62em...).
+
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.
 - **Web**: la sesión vive en el estado de Reflex (`AuthState`). Las páginas privadas heredan de él y redirigen a `/login` si no hay sesión. Los permisos se comprueban también en el servidor dentro de cada evento: ocultar un botón no basta.
 - **API**: `POST /api/auth/login` devuelve un token firmado con HMAC-SHA256 que caduca a las 12 h. Las acciones que cambian datos (marcar alertas, umbrales) lo exigen. Recibir datos de sensores es abierto para que cualquier dispositivo pueda enviar. Una mejora sería una clave por sensor.
-- **Roles**: `agricultor` (consulta y marca alertas) y `tecnico` (además configura umbrales).
+- **Roles**: `agricultor` (consulta y marca alertas), `tecnico` (además configura umbrales) y
+  `admin` (además gestiona usuarios). Los permisos se comprueban en el servidor: el gestor de
+  usuarios redirige a quien no es administrador y cada acción vuelve a comprobar el rol.
+- **Usuarios**: los nombres son de 3 a 30 caracteres en minúscula y las contraseñas tienen al
+  menos 6. Cambiar la contraseña propia exige la actual. No se puede borrar ni degradar al último
+  administrador, ni borrarse a uno mismo.
 
 ## Mejoras previstas
 

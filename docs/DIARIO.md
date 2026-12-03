@@ -60,3 +60,17 @@ Añadid una entrada cada vez que terminéis algo importante.
 - Las alertas ya no se repiten: una por episodio. En una semana sale 1 alerta, una noche fría en
   Carchuna, en vez de cientos.
 - 11 pruebas nuevas de realismo del clima.
+
+## 03/12/2026 · Rediseño, alertas de muestra y usuarios (rama `feature/rediseno`)
+
+- **Rediseño completo**: el panel se veía muy básico. Ahora es un dashboard profesional claro:
+  barra lateral, tarjetas con tendencia y minigráfica, gráfica grande, alertas con consejos y un
+  resumen de 24 h. Probamos antes un dibujo del invernadero, pero se veía infantil y lo descartamos.
+- **Logo del equipo** en la barra lateral, en el login y en el icono de la pestaña. Los colores de la
+  marca salen del logo.
+- **Alertas de muestra** creíbles, generadas a partir de incidencias en los datos: fallo de la
+  calefacción antiheladas, ventanas atascadas, gotero obstruido y condensación nocturna. Cada alerta
+  lleva su causa y un consejo de qué hacer.
+- **Rol administrador**, **gestor de usuarios** (crear, rol, contraseña, borrar) y **ajustes** de cada
+  usuario (nombre visible y contraseña).
+- 5 pruebas nuevas de usuarios. Además, probamos los flujos completos en el navegador con Playwright.

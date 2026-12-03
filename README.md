@@ -1,4 +1,6 @@
-# 🌱 Agronova
+<p align="center"><img src="docs/img/logo-original.png" alt="Agronova, soluciones agrícolas" width="420"></p>
+
+# Agronova
 
 **Web app para monitorizar en tiempo real los sensores de una parcela agrícola.**
 
@@ -14,12 +16,19 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
   <img src="docs/img/panel-movil.jpg" alt="Panel de Agronova en móvil" width="22%">
 </p>
 <p align="center">
+  <img src="docs/img/usuarios.jpg" alt="Gestor de usuarios" width="70%">
+</p>
+<p align="center">
   <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="70%">
 </p>
 
 ## Funcionalidades
 
-- 🔐 **Login con roles**: el *agricultor* consulta sus parcelas y marca alertas; el *técnico* además configura los umbrales de alerta de cada sensor.
+- 🔐 **Login con roles**: el *agricultor* consulta sus invernaderos y marca alertas; el *técnico* además configura los límites de alerta de cada sensor, y el *administrador* además gestiona los usuarios.
+- 👥 **Gestor de usuarios** (solo administrador): crear usuarios, cambiar su rol y su contraseña, y borrarlos. Siempre queda al menos un administrador.
+- ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible y su contraseña (pide la actual).
+- 🔔 **Alertas con consejo**: cada alerta explica qué ha pasado y qué conviene hacer. El histórico de ejemplo trae incidencias creíbles: fallo de la calefacción, ventanas atascadas, gotero obstruido y una noche con condensación.
+- 📊 **Resumen de 24 h**: valor actual, mínimo, media y máximo de cada sensor.
 - 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
 - 📈 **Histórico** por sensor (6 h, 24 h, 48 h y 7 días) con gráfica.
@@ -84,7 +93,7 @@ Un campo que tiene sensores no se puede borrar, para no perder sus datos por err
 
 | Usuario | Contraseña | Rol | Puede |
 |---|---|---|---|
-| **`admin`** | **`admin`** | Técnico | Todo (cuenta principal para la demo) |
+| **`admin`** | **`admin`** | Administrador | Todo, incluida la gestión de usuarios (cuenta principal para la demo) |
 | `agricultor` | `agricultor123` | Agricultor | Ver el panel y marcar alertas como revisadas |
 | `tecnico` | `tecnico123` | Técnico | Lo anterior y además cambiar los umbrales de los sensores |
 
@@ -207,6 +216,8 @@ curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2
 agronova/
 ├── agronova.py     # Páginas e interfaz (componentes Reflex)
 ├── pages/mapa.py   # Página del mapa de campos
+├── pages/usuarios.py  # Gestor de usuarios (administrador)
+├── pages/ajustes.py   # Ajustes del propio usuario
 ├── components/
 │   ├── mapa.py              # Componente Reflex que envuelve el mapa
 │   └── mapa_parcelas.jsx    # Mapa en React + Leaflet + Geoman (dibujar y editar)
