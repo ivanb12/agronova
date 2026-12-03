@@ -211,7 +211,7 @@ def sidebar(with_parcels: bool) -> rx.Component:
 
 def mobile_bar() -> rx.Component:
     return rx.hstack(
-        logo(),
+        rx.link(rx.image(src="/logo-icono.png", alt="Agronova", width="34px", height="34px"), href="/"),
         rx.spacer(),
         rx.link(rx.icon_button(rx.icon("layout-dashboard", size=18), variant="soft", color_scheme="gray",
                                aria_label="Panel"), href="/"),
@@ -226,8 +226,9 @@ def mobile_bar() -> rx.Component:
         rx.link(avatar(AuthState.avatar, AuthState.initials, size="34px"), href="/ajustes",
                 aria_label="Ajustes de tu cuenta"),
         align="center",
+        spacing="2",
         width="100%",
-        padding="12px 16px",
+        padding="10px 12px",
         background="var(--nv-tarjeta)",
         border_bottom="1px solid var(--nv-borde)",
         position="sticky",

@@ -7,58 +7,91 @@ import reflex as rx
 from ..components.avatar import avatar as user_avatar
 from ..state import UsersState
 
-ROLE_COLORS = {"admin": "violet", "tecnico": "blue", "agricultor": "green"}
+def role_icon(role, size: int = 14) -> rx.Component:
+    return rx.match(role, ("admin", rx.icon("shield", size=size)),
+                    ("tecnico", rx.icon("wrench", size=size)), rx.icon("sprout", size=size))
 
 
-def role_badge(role, label) -> rx.Component:
-    return rx.badge(
-        label,
-        color_scheme=rx.match(role, ("admin", "violet"), ("tecnico", "blue"), "green"),
-        variant="soft",
-        radius="full",
-        size="2",
+def role_color(role) -> rx.Var:
+    return rx.match(role, ("admin", "#7c3aed"), ("tecnico", "#2563eb"), "#16a34a")
+
+
+def actions_menu(u: dict) -> rx.Component:
+    """Menú «⋯» con las acciones sobre un usuario."""
+    return rx.menu.root(
+        rx.menu.trigger(
+            rx.icon_button(rx.icon("ellipsis", size=18), variant="ghost", color_scheme="gray",
+                           aria_label="Acciones sobre el usuario")
+        ),
+        rx.menu.content(
+            rx.menu.item(rx.icon("pencil", size=14), "Editar nombre y rol",
+                         on_click=UsersState.open_edit(u["id"])),
+            rx.menu.item(rx.icon("key-round", size=14), "Cambiar contraseña",
+                         on_click=UsersState.open_password(u["id"])),
+            rx.menu.separator(),
+            rx.menu.item(rx.icon("trash-2", size=14), "Borrar usuario", color="red",
+                         disabled=u["is_me"] != "", on_click=UsersState.ask_delete(u["id"])),
+            align="end",
+        ),
     )
 
 
-def user_row(u: dict) -> rx.Component:
-    return rx.table.row(
-        rx.table.row_header_cell(
+def user_card(u: dict) -> rx.Component:
+    """Tarjeta de una persona: foto, nombre, usuario, rol y acciones."""
+    color = role_color(u["role"])
+    return rx.box(
+        rx.box(height="6px", background=color, border_radius="16px 16px 0 0", opacity="0.85"),
+        rx.vstack(
             rx.hstack(
                 user_avatar(
-                    u["avatar"], u["initials"], size="40px",
+                    u["avatar"], u["initials"], size="56px", font_size="18px",
                     background=rx.match(u["role"], ("admin", "#ede9fe"), ("tecnico", "#dbeafe"), "#dcfce7"),
-                    color=rx.match(u["role"], ("admin", "#6d28d9"), ("tecnico", "#1d4ed8"), "#15803d"),
+                    color=color,
                 ),
-                rx.box(
-                    rx.hstack(
-                        rx.text(rx.cond(u["full_name"] != "", u["full_name"], u["username"]),
-                                weight="bold", size="2"),
-                        rx.cond(u["is_me"] != "", rx.badge("Tú", variant="outline", size="1")),
-                        spacing="2",
-                        align="center",
-                    ),
-                    rx.text("@", u["username"], size="1", style={"color": "var(--nv-gris)"}),
-                ),
-                spacing="3",
-                align="center",
+                rx.spacer(),
+                rx.cond(u["is_me"] != "", rx.badge("Tú", variant="surface", radius="full")),
+                actions_menu(u),
+                align="start",
+                width="100%",
             ),
-        ),
-        rx.table.cell(role_badge(u["role"], u["role_label"]), vertical_align="middle"),
-        rx.table.cell(
+            rx.box(
+                rx.text(rx.cond(u["full_name"] != "", u["full_name"], u["username"]),
+                        size="4", weight="bold", style={"letter-spacing": "-0.01em"}),
+                rx.text("@", u["username"], size="2", style={"color": "var(--nv-gris)"}),
+            ),
             rx.hstack(
-                rx.button(rx.icon("pencil", size=14), "Editar", size="1", variant="soft",
-                          color_scheme="gray", on_click=UsersState.open_edit(u["id"])),
-                rx.button(rx.icon("key-round", size=14), "Contraseña", size="1", variant="soft",
-                          color_scheme="gray", on_click=UsersState.open_password(u["id"])),
-                rx.icon_button(rx.icon("trash-2", size=14), size="1", variant="soft",
-                               color_scheme="red", aria_label="Borrar usuario",
-                               title="Borrar usuario", disabled=u["is_me"] != "",
-                               on_click=UsersState.ask_delete(u["id"])),
+                role_icon(u["role"]),
+                rx.text(u["role_label"], size="2", weight="bold"),
                 spacing="2",
-                justify="end",
+                align="center",
+                padding="4px 10px",
+                border_radius="999px",
+                style={"color": color, "background": f"color-mix(in srgb, {color} 12%, transparent)"},
             ),
-            vertical_align="middle",
+            rx.text(u["role_description"], size="1", style={"color": "var(--nv-gris)"}),
+            spacing="3",
+            padding="16px 18px 18px",
+            width="100%",
         ),
+        class_name="nv-tarjeta",
+        width="100%",
+    )
+
+
+def stat(label: str, value, icon: str, color: str) -> rx.Component:
+    return rx.hstack(
+        rx.center(rx.icon(icon, size=18), width="40px", height="40px", border_radius="12px",
+                  style={"color": color, "background": f"color-mix(in srgb, {color} 14%, transparent)"},
+                  flex_shrink="0"),
+        rx.box(
+            rx.text(value, class_name="nv-cifra", font_size="1.7rem"),
+            rx.text(label, size="2", style={"color": "var(--nv-gris)"}),
+        ),
+        spacing="3",
+        align="center",
+        padding="16px",
+        class_name="nv-tarjeta",
+        width="100%",
     )
 
 
@@ -211,8 +244,8 @@ def usuarios_content() -> rx.Component:
             rx.box(
                 rx.text("Administración", size="2", weight="medium", style={"color": "var(--nv-gris)"}),
                 rx.heading("Usuarios", size="8", weight="bold", style={"letter-spacing": "-0.035em"}),
-                rx.text(UsersState.users_count, " personas pueden entrar en Agronova.",
-                        size="2", style={"color": "var(--nv-gris)"}),
+                rx.text("Quién puede entrar en Agronova y qué puede hacer.", size="2",
+                        style={"color": "var(--nv-gris)"}),
             ),
             rx.spacer(),
             rx.button(rx.icon("user-plus", size=16), "Nuevo usuario", size="3",
@@ -222,43 +255,66 @@ def usuarios_content() -> rx.Component:
             align=rx.breakpoints(initial="start", xs="end"),
             width="100%",
         ),
-        rx.box(
-            rx.table.root(
-                rx.table.header(
-                    rx.table.row(
-                        rx.table.column_header_cell("Persona"),
-                        rx.table.column_header_cell("Rol"),
-                        rx.table.column_header_cell(""),
-                    )
-                ),
-                rx.table.body(rx.foreach(UsersState.users, user_row)),
-                variant="ghost",
-                size="3",
-                width="100%",
-            ),
-            padding="8px 18px",
-            class_name="nv-tarjeta",
-            width="100%",
-            overflow_x="auto",
-        ),
         rx.grid(
-            rx.foreach(
-                UsersState.role_options,
-                lambda o: rx.box(
-                    role_badge(o["value"], o["label"]),
-                    rx.text(o["description"], size="2", margin_top="8px",
-                            style={"color": "var(--nv-gris)"}),
-                    padding="16px",
-                    class_name="nv-tarjeta",
-                ),
-            ),
-            columns=rx.breakpoints(initial="1", sm="3"),
+            stat("Personas", UsersState.users_count, "users", "var(--nv-marca)"),
+            stat("Administradores", UsersState.count_admin, "shield", "#7c3aed"),
+            stat("Técnicos", UsersState.count_tecnico, "wrench", "#2563eb"),
+            stat("Agricultores", UsersState.count_agricultor, "sprout", "#16a34a"),
+            columns=rx.breakpoints(initial="2", md="4"),
             spacing="3",
             width="100%",
         ),
+        rx.flex(
+            rx.input(
+                rx.input.slot(rx.icon("search", size=16)),
+                placeholder="Buscar por nombre o usuario",
+                value=UsersState.search,
+                on_change=UsersState.set_search,
+                size="3",
+                radius="full",
+                width="100%",
+                max_width=rx.breakpoints(initial="100%", sm="360px"),
+            ),
+            rx.spacer(),
+            rx.box(rx.segmented_control.root(
+                rx.segmented_control.item("Todos", value="todos"),
+                rx.segmented_control.item("Administradores", value="admin"),
+                rx.segmented_control.item("Técnicos", value="tecnico"),
+                rx.segmented_control.item("Agricultores", value="agricultor"),
+                value=UsersState.role_filter,
+                on_change=UsersState.set_role_filter,
+                radius="full",
+            ), overflow_x="auto", max_width="100%", flex_shrink="0"),
+            direction=rx.breakpoints(initial="column", sm="row"),
+            gap="3",
+            width="100%",
+            align=rx.breakpoints(initial="stretch", sm="center"),
+        ),
+        rx.cond(
+            UsersState.filtered_users.length() > 0,
+            rx.grid(
+                rx.foreach(UsersState.filtered_users, user_card),
+                columns=rx.breakpoints(initial="1", xs="2", md="3"),
+                spacing="4",
+                width="100%",
+            ),
+            rx.center(
+                rx.vstack(
+                    rx.icon("user-search", size=32, color="var(--nv-gris-claro)"),
+                    rx.text("Nadie coincide con esa búsqueda.", size="3", weight="bold"),
+                    rx.text("Prueba con otro nombre o quita el filtro de rol.", size="2",
+                            style={"color": "var(--nv-gris)"}),
+                    align="center",
+                    spacing="2",
+                ),
+                padding="48px",
+                class_name="nv-tarjeta",
+                width="100%",
+            ),
+        ),
         spacing="5",
         padding=["16px", "20px", "28px", "32px"],
-        max_width="1100px",
+        max_width="1200px",
         margin_x="auto",
         width="100%",
     )
