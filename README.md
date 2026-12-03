@@ -1,4 +1,6 @@
-# 🌱 Agronova
+<p align="center"><img src="docs/img/logo-original.png" alt="Agronova, soluciones agrícolas" width="420"></p>
+
+# Agronova
 
 **Web app para monitorizar en tiempo real los sensores de una parcela agrícola.**
 
@@ -13,13 +15,25 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
   <img src="docs/img/panel.jpg" alt="Panel de Agronova en ordenador" width="70%">
   <img src="docs/img/panel-movil.jpg" alt="Panel de Agronova en móvil" width="22%">
 </p>
+<p align="center">
+  <img src="docs/img/usuarios.jpg" alt="Gestor de usuarios" width="70%">
+</p>
+<p align="center">
+  <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="70%">
+</p>
 
 ## Funcionalidades
 
-- 🔐 **Login con roles**: el *agricultor* consulta sus parcelas y marca alertas; el *técnico* además configura los umbrales de alerta de cada sensor.
+- 🔐 **Login con roles**: el *agricultor* consulta sus invernaderos y marca alertas; el *técnico* además configura los límites de alerta de cada sensor, y el *administrador* además gestiona los usuarios.
+- 👥 **Gestor de usuarios** (solo administrador): crear usuarios, cambiar su rol y su contraseña, y borrarlos. Siempre queda al menos un administrador.
+- ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible, su contraseña (pide la actual) y su **foto de perfil**. La foto se recorta en cuadrado y pierde sus metadatos, como la ubicación GPS. Se guarda en `uploaded_files/`, que no se sube a git.
+- 🌙 **Modo claro y modo oscuro**: sigue el del sistema y se puede cambiar con un botón.
+- 🔔 **Alertas con consejo**: cada alerta explica qué ha pasado y qué conviene hacer. El histórico de ejemplo trae incidencias creíbles: fallo de la calefacción, ventanas atascadas, gotero obstruido y una noche con condensación.
+- 📊 **Resumen de 24 h**: valor actual, mínimo, media y máximo de cada sensor.
+- 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
-- 🗺️ **Varias parcelas**, cada una con sus sensores.
-- 📈 **Histórico** por sensor (6 h, 24 h y 48 h) con gráfica.
+- 📈 **Histórico** por sensor (6 h, 24 h, 48 h y 7 días) con gráfica.
+- 🌡️ **Datos de demostración creíbles y sin internet**: un modelo de clima propio simula los sensores **dentro de invernaderos** de la **Costa Tropical** (Carchuna, Motril) y de la **Vega de Granada** (Chauchina), con el efecto del plástico y el riego por goteo.
 - ⚠️ **Alertas** cuando un valor sale de los umbrales mínimo y máximo del sensor. Se pueden marcar como revisadas.
 - 🔌 **API REST** para que los sensores (o el simulador) envíen datos en JSON.
 - 📱 **Diseño responsivo**: ordenador, tableta y móvil. Tiene modo claro y oscuro.
@@ -30,6 +44,7 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 |---|---|
 | Interfaz y lógica | Python 3.11+ con [Reflex](https://reflex.dev) |
 | API REST | FastAPI, montada dentro de Reflex |
+| Mapa | [Leaflet](https://leafletjs.com) + [Geoman](https://geoman.io) (libres), imágenes de satélite de Esri y mapa de OpenStreetMap |
 | Base de datos | SQLite (un solo fichero, `agronova.db`) con SQLAlchemy |
 | Pruebas | pytest |
 | Control de versiones | git + GitHub |
@@ -49,7 +64,7 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-python scripts/init_db.py      # crea agronova.db con 2 parcelas, 8 sensores y 48 h de datos
+python scripts/init_db.py      # crea agronova.db con 2 invernaderos, 8 sensores y 7 días de datos
 ```
 
 ## Ejecución
@@ -61,12 +76,25 @@ reflex run
 - Web: <http://localhost:3000>
 - API: <http://localhost:8000>. La documentación interactiva está en <http://localhost:8000/docs>.
 
+### Mapa de campos
+
+En la pestaña **Mapa** (<http://localhost:3000/mapa>):
+
+1. Pulsa el botón de **polígono** (o de **rectángulo**) en la esquina superior izquierda del mapa.
+2. Haz clic en cada esquina del campo y vuelve a pulsar el primer punto para cerrarlo.
+3. Ponle nombre, cultivo y ubicación y pulsa **Guardar**. La superficie se calcula sola.
+4. Para cambiar la forma de un campo, pulsa **Editar capas**, arrastra los vértices y pulsa **Finalizar**.
+
+Con el botón de capas (arriba a la derecha) se cambia entre la vista **satélite** y el **mapa** de calles.
+Un campo que tiene sensores no se puede borrar, para no perder sus datos por error.
+
 ### Usuarios de prueba
 
-`init_db.py` crea dos usuarios para la demo:
+`init_db.py` crea estos usuarios para la demo:
 
 | Usuario | Contraseña | Rol | Puede |
 |---|---|---|---|
+| **`admin`** | **`admin`** | Administrador | Todo, incluida la gestión de usuarios (cuenta principal para la demo) |
 | `agricultor` | `agricultor123` | Agricultor | Ver el panel y marcar alertas como revisadas |
 | `tecnico` | `tecnico123` | Técnico | Lo anterior y además cambiar los umbrales de los sensores |
 
@@ -76,11 +104,45 @@ reflex run
 Para simular sensores enviando datos en directo, abre **otra terminal** con el entorno activado:
 
 ```bash
-python scripts/simulador.py                 # envía una lectura por sensor cada 5 s
-python scripts/simulador.py --intervalo 2   # más rápido
+python scripts/simulador.py                     # una lectura por sensor cada 5 s
+python scripts/simulador.py --intervalo 2       # más rápido
+python scripts/simulador.py --anomalias 0.05    # mete un 5 % de valores fuera de rango para ver alertas
 ```
 
-El simulador mete de vez en cuando valores fuera de rango para que salten alertas.
+#### De dónde salen los datos (sin internet)
+
+No tenemos sensores físicos, así que los datos son **ficticios pero creíbles**. Salen de un modelo
+de clima propio ([`scripts/clima.py`](scripts/clima.py)) que se guarda en la base de datos SQLite
+igual que si llegaran de sensores reales. El modelo funciona en tres pasos:
+
+1. **Clima exterior de la zona**, según el mes y la hora:
+
+   | | Costa Tropical (Carchuna, Motril) | Vega de Granada (Chauchina) |
+   |---|---|---|
+   | Diciembre | 9–18 °C, sin heladas | 2–13 °C, heladas y nieblas |
+   | Julio | 21–29 °C | 17–34 °C |
+
+   Cada día tiene su propio tiempo (más frío, más cálido, nublado...). El mismo día da siempre el
+   mismo resultado, así que el histórico y el simulador en directo encajan.
+
+2. **Dentro del invernadero**:
+   - El plástico deja pasar el 68 % de la luz, y en verano el 45 % porque se blanquea con cal.
+   - De día el sol calienta hasta +11 °C sobre el exterior. Por encima de 25 °C se abren las
+     ventanas y la subida se frena.
+   - De noche guarda +2/+2,5 °C.
+   - En la Vega hay calefacción antiheladas a 3 °C.
+   - Hay más humedad que fuera, porque el cultivo transpira.
+
+3. **Riego por goteo**:
+   - Carchuna (tomate cherry): todos los días a las 10:00 y a las 14:00.
+   - Chauchina (lechuga): cada dos días a las 11:00.
+   - La humedad del suelo sube con cada riego y luego baja poco a poco. Algún día falla el riego.
+
+A cada valor se le suma el pequeño error de medida de un sensor real. Una zona nueva del mapa se
+clasifica como costa si está por debajo de 36,85° de latitud y como Vega si está por encima.
+
+Las alertas se crean una por episodio, no una por lectura. Por ejemplo, una noche en la que el
+tomate baja de 10 °C genera una sola alerta.
 
 Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 
@@ -89,7 +151,10 @@ Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 | Método | Ruta | Descripción |
 |---|---|---|
 | POST | `/api/auth/login` | Inicia sesión y devuelve un token |
-| GET | `/api/parcels` | Lista de parcelas |
+| GET | `/api/parcels` | Lista de campos con contorno GeoJSON, superficie, nº de sensores y estado |
+| POST | `/api/parcels` | Crea un campo a partir de su contorno 🔐 |
+| PUT | `/api/parcels/{id}` | Cambia nombre, cultivo, ubicación o contorno 🔐 |
+| DELETE | `/api/parcels/{id}` | Borra un campo sin sensores 🔐 |
 | GET | `/api/parcels/{id}/sensors` | Sensores de una parcela |
 | POST | `/api/sensors/{sensor_id}/data` | Envía una lectura de un sensor |
 | GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
@@ -141,9 +206,9 @@ curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2
 
 | Id | Parcela | Tipo | Unidad | Rango OK |
 |---|---|---|---|---|
-| t001 / t002 | 1 / 2 | temperatura | ºC | 5–35 / 10–32 |
-| hs001 / hs002 | 1 / 2 | humedad_suelo | % | 25–80 / 35–85 |
-| ha001 / ha002 | 1 / 2 | humedad_ambiental | % | 30–90 / 40–90 |
+| t001 / t002 | 1 / 2 | temperatura | ºC | 10–32 (tomate) / 2–28 (lechuga) |
+| hs001 / hs002 | 1 / 2 | humedad_suelo | % vol. | 20–40 / 18–40 |
+| ha001 / ha002 | 1 / 2 | humedad_ambiental | % | 35–95 (> 95 %: riesgo de hongos) |
 | l001 / l002 | 1 / 2 | luminosidad | lx | sin umbrales |
 
 ## Estructura del proyecto
@@ -151,6 +216,13 @@ curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2
 ```
 agronova/
 ├── agronova.py     # Páginas e interfaz (componentes Reflex)
+├── pages/mapa.py   # Página del mapa de campos
+├── pages/usuarios.py  # Gestor de usuarios (administrador)
+├── pages/ajustes.py   # Ajustes del propio usuario
+├── components/
+│   ├── mapa.py              # Componente Reflex que envuelve el mapa
+│   └── mapa_parcelas.jsx    # Mapa en React + Leaflet + Geoman (dibujar y editar)
+├── geo.py          # Validar polígonos y calcular superficie (ha)
 ├── state.py        # Estado de la interfaz: qué se muestra y cómo se actualiza
 ├── api.py          # API REST (FastAPI)
 ├── auth.py         # Usuarios, contraseñas cifradas, roles y tokens
@@ -158,9 +230,10 @@ agronova/
 ├── models.py       # Tablas de la base de datos
 └── db.py           # Conexión a SQLite
 scripts/
-├── init_db.py      # Crea la BD con datos de ejemplo
-├── simulador.py    # Simula sensores enviando datos a la API
-└── sensores.py     # Parcelas, sensores y generador de valores realistas
+├── init_db.py      # Crea la BD con 7 días de datos de ejemplo
+├── simulador.py    # Simula sensores enviando datos a la API en directo
+├── clima.py        # Modelo de clima: costa/Vega, efecto invernadero y riego
+└── sensores.py     # Invernaderos, sensores, umbrales y error de medida
 tests/              # Pruebas con pytest
 docs/               # Arquitectura y diario del proyecto
 ```

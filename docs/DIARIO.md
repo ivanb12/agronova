@@ -15,7 +15,8 @@ Añadid una entrada cada vez que terminéis algo importante.
 
 ### Próximos pasos
 - [x] Login de usuarios (agricultor / técnico)
-- [ ] Gestión de parcelas y sensores desde la web
+- [x] Gestión de campos desde un mapa
+- [ ] Gestión de sensores desde la web
 - [ ] Contenido útil para el agricultor (ideas de los compañeros de agraria/forestal)
 - [ ] Mejorar el diseño y preparar la presentación (16/12)
 
@@ -27,3 +28,53 @@ Añadid una entrada cada vez que terminéis algo importante.
 - API: `POST /api/auth/login` devuelve un token. Marcar alertas y cambiar umbrales lo exigen.
 - 5 pruebas nuevas: login, cifrado, token manipulado y permisos por rol.
 - Es el primer cambio que hacemos con rama + pull request, como piden las bases.
+
+## 30/11/2026 · Mapa interactivo de campos (rama `feature/mapa`)
+
+- Nueva pestaña **Mapa** con vista satélite. Se dibuja el contorno de cada campo y la superficie (ha)
+  se calcula sola. También se puede editar la forma, cambiar nombre y cultivo, o borrar el campo.
+- Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas, gris si no tiene sensores.
+  Con el mapa alejado se ven como puntos.
+- Primer componente de React propio dentro de Reflex (Leaflet + Geoman).
+- API: crear, editar y borrar campos (`POST`/`PUT`/`DELETE /api/parcels`).
+- La base de datos se actualiza sola al arrancar (columnas `geometry` y `area_ha`).
+- 6 pruebas nuevas: cálculo de superficie, polígonos no válidos, crear, editar y borrar, y que no deje
+  borrar un campo con sensores.
+- **Problema:** al editar contornos, uno de los campos no mostraba sus vértices. Guardábamos el color en
+  `layer.feature` y Geoman lo usa para convertir la capa a GeoJSON. **Solución:** guardar el color en
+  otra propiedad.
+
+## 01/12/2026 · Datos de sensores creíbles y sin internet (rama `feature/clima-simulado`)
+
+- **Problema:** los datos inventados no tenían sentido. Salían 40 °C en Motril en diciembre.
+- Probamos APIs del tiempo (Open-Meteo, RIA y AEMET), pero **decidimos no depender de internet**.
+  Además, esas APIs dan el tiempo de fuera, y nuestros sensores están **dentro del invernadero**.
+- Hicimos un modelo de clima propio (`scripts/clima.py`):
+  - Costa Tropical frente a Vega de Granada.
+  - Efecto del plástico: más calor de día, ventilación, calor guardado de noche y antiheladas en
+    la Vega.
+  - Riego por goteo.
+- Los campos de ejemplo pasan a ser dos invernaderos: **Carchuna** (Motril), con tomate cherry, y
+  **Chauchina**, con lechuga. Umbrales adaptados a cada cultivo.
+- El histórico es ahora de 7 días y la gráfica tiene la opción «7 d».
+- Las alertas ya no se repiten: una por episodio. En una semana sale 1 alerta, una noche fría en
+  Carchuna, en vez de cientos.
+- 11 pruebas nuevas de realismo del clima.
+
+## 03/12/2026 · Rediseño, alertas de muestra y usuarios (rama `feature/rediseno`)
+
+- **Rediseño completo**: el panel se veía muy básico. Ahora es un dashboard profesional claro:
+  barra lateral, tarjetas con tendencia y minigráfica, gráfica grande, alertas con consejos y un
+  resumen de 24 h. Probamos antes un dibujo del invernadero, pero se veía infantil y lo descartamos.
+- **Logo del equipo** en la barra lateral, en el login y en el icono de la pestaña. Los colores de la
+  marca salen del logo.
+- **Alertas de muestra** creíbles, generadas a partir de incidencias en los datos: fallo de la
+  calefacción antiheladas, ventanas atascadas, gotero obstruido y condensación nocturna. Cada alerta
+  lleva su causa y un consejo de qué hacer.
+- **Rol administrador**, **gestor de usuarios** (crear, rol, contraseña, borrar) y **ajustes** de cada
+  usuario (nombre visible y contraseña).
+- 5 pruebas nuevas de usuarios. Además, probamos los flujos completos en el navegador con Playwright.
+- **Foto de perfil** en Ajustes: se recorta en cuadrado, se reduce a 256 px y se le quitan los
+  metadatos. Aparece en el menú y en la lista de usuarios.
+- **Modo oscuro** con su propia paleta y un botón para cambiar de modo. En oscuro se usa la versión
+  del logo con el texto blanco. El indicador de arriba ahora dice «Última actualización».

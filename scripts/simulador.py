@@ -2,11 +2,18 @@
 # Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
 """Simulador de sensores: envía lecturas a la API como lo haría un sensor real.
 
-Hace un POST a /api/sensors/{sensor_id}/data por cada sensor cada N segundos.
+Los valores salen del modelo de clima de clima.py (sin internet): tienen en cuenta si
+el invernadero está en la Costa Tropical o en la Vega, la hora, el mes, el efecto del
+plástico y el riego por goteo, más el pequeño error de medida de un sensor.
+
+Pregunta a la API qué campos y sensores hay, así que también funciona con los campos
+nuevos que se dibujen en el mapa (si se les añaden sensores). La zona se deduce de las
+coordenadas del campo.
 
 Uso (con la app arrancada con `reflex run`):
-    python scripts/simulador.py                  # cada 5 s, a http://localhost:8000
+    python scripts/simulador.py                     # una lectura por sensor cada 5 s
     python scripts/simulador.py --intervalo 2
+    python scripts/simulador.py --anomalias 0.05    # mete valores raros para probar alertas
     python scripts/simulador.py --url http://otra-maquina:8000
 """
 
@@ -14,46 +21,86 @@ from __future__ import annotations
 
 import argparse
 import random
+import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
-from sensores import SENSORES, valor_realista
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import clima  # noqa: E402
+from agronova.geo import center  # noqa: E402
+from sensores import con_ruido  # noqa: E402
+
+
+def cargar_sensores(client: httpx.Client) -> list[dict]:
+    """Pide a la API los campos y sus sensores, y calcula la zona de cada campo."""
+    sensores = []
+    for campo in client.get("/api/parcels").json():
+        zona = clima.zona_por_coordenadas(*center(campo["geometry"])) if campo.get("geometry") else "vega"
+        for s in client.get(f"/api/parcels/{campo['id']}/sensors").json():
+            sensores.append({**s, "campo": campo["name"], "zona": zona})
+    return sensores
+
+
+def valor_anomalo(sensor: dict) -> float | None:
+    """Un valor fuera de rango para comprobar que saltan las alertas."""
+    if sensor["threshold_high"] is not None:
+        return sensor["threshold_high"] + 3
+    if sensor["threshold_low"] is not None:
+        return sensor["threshold_low"] - 3
+    return None
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Simulador de sensores Agronova")
     parser.add_argument("--url", default="http://localhost:8000", help="URL del backend")
     parser.add_argument("--intervalo", type=float, default=5, help="Segundos entre envíos")
-    parser.add_argument(
-        "--anomalias", type=float, default=0.03,
-        help="Probabilidad (0-1) de enviar un valor fuera de rango para probar alertas",
-    )
+    parser.add_argument("--anomalias", type=float, default=0.0,
+                        help="Probabilidad (0-1) de enviar un valor fuera de rango")
     args = parser.parse_args()
 
-    print(f"Enviando datos a {args.url} cada {args.intervalo} s (Ctrl+C para parar)")
-    with httpx.Client(base_url=args.url, timeout=5) as client:
+    with httpx.Client(base_url=args.url, timeout=10) as client:
+        try:
+            sensores = cargar_sensores(client)
+        except httpx.HTTPError as e:
+            sys.exit(f"No se puede conectar con {args.url}: {e}\n¿Está arrancada la app (reflex run)?")
+        if not sensores:
+            sys.exit("No hay sensores dados de alta. Ejecuta: python scripts/init_db.py")
+
+        campos = sorted({f"{s['campo']} ({clima.ZONAS[s['zona']]['nombre']})" for s in sensores})
+        print(f"{len(sensores)} sensores en {len(campos)} invernaderos:")
+        for c in campos:
+            print(f"  - {c}")
+        print(f"Enviando a {args.url} cada {args.intervalo} s (Ctrl+C para parar)\n")
+
         while True:
             ahora = datetime.now(timezone.utc)
-            for sid, parcela, tipo, unidad, _desc, low, high in SENSORES:
-                valor = valor_realista(tipo, ahora, parcela)
-                if random.random() < args.anomalias and (low is not None or high is not None):
-                    valor = (high + 5) if high is not None else (low - 5)
+            momento = ahora.replace(tzinfo=None)
+            modelo = {z: clima.lecturas(z, momento) for z in {s["zona"] for s in sensores}}
+
+            for s in sensores:
+                valor = con_ruido(s["type"], modelo[s["zona"]][s["type"]])
+                if random.random() < args.anomalias:
+                    valor = valor_anomalo(s) or valor
                 payload = {
-                    "sensor_id": sid,
-                    "timestamp": ahora.isoformat().replace("+00:00", "Z"),
-                    "type": tipo,
+                    "sensor_id": s["id"],
+                    "timestamp": ahora.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                    "type": s["type"],
                     "value": valor,
-                    "unit": unidad,
+                    "unit": s["unit"],
                 }
                 try:
-                    r = client.post(f"/api/sensors/{sid}/data", json=payload)
+                    r = client.post(f"/api/sensors/{s['id']}/data", json=payload)
                     alerta = r.json().get("alert") if r.is_success else None
                     marca = f"  ⚠ {alerta['type']}" if alerta else ""
-                    print(f"{ahora:%H:%M:%S} {sid:6} {valor:>9} {unidad:3} -> {r.status_code}{marca}")
+                    print(f"{ahora:%H:%M:%S} {s['campo'][:22]:22} {s['id']:6} "
+                          f"{valor:>9} {s['unit']:3} -> {r.status_code}{marca}")
                 except httpx.HTTPError as e:
-                    print(f"Error enviando {sid}: {e}")
+                    print(f"Error enviando {s['id']}: {e}")
+            print()
             time.sleep(args.intervalo)
 
 

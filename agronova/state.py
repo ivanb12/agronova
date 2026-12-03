@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 import dataclasses
+from typing import Any
 from datetime import datetime, timedelta
 
 import reflex as rx
 
-from . import auth, services
+from . import auth, geo, services
 from .db import Session
 
 # Nombres legibles de cada tipo de sensor
@@ -20,7 +21,24 @@ TYPE_LABELS = {
     "luminosidad": "Luminosidad",
 }
 
-RANGES = {"6 h": 6, "24 h": 24, "48 h": 48}
+RANGES = {"6 h": 6, "24 h": 24, "48 h": 48, "7 d": 168}
+
+
+# Escala de la barra de cada tipo de sensor (mínimo, máximo que se dibuja)
+SCALES = {
+    "temperatura": (-5.0, 45.0),
+    "humedad_ambiental": (0.0, 100.0),
+    "humedad_suelo": (0.0, 60.0),
+    "luminosidad": (0.0, 70000.0),
+}
+
+# Color de cada tipo de sensor en las gráficas (variables CSS de assets/agronova.css)
+TYPE_COLORS = {
+    "temperatura": "var(--nv-temp)",
+    "humedad_ambiental": "var(--nv-aire)",
+    "humedad_suelo": "var(--nv-suelo)",
+    "luminosidad": "var(--nv-luz)",
+}
 
 
 @dataclasses.dataclass
@@ -37,17 +55,44 @@ class SensorCard:
     status: str  # ok | alerta | sin_datos
     threshold_low: str = ""  # texto para el formulario de umbrales ("" = sin umbral)
     threshold_high: str = ""
+    direction: str = "ok"  # ok | alto | bajo | sin_datos (para colorear)
+    trend: str = "flat"  # up | down | flat (comparado con hace 1 hora)
+    delta: str = ""  # "+0,4 ºC en 1 h"
+    spark: list[dict[str, float]] = dataclasses.field(default_factory=list)  # últimas 24 h
+    pos: float = 0.0  # posición del valor en la barra (0-100 %)
+    band_lo: float = 0.0  # zona correcta en la barra (0-100 %)
+    band_hi: float = 100.0
+    color: str = "var(--nv-marca)"
+    color_soft: str = "var(--nv-marca-suave)"
+    min24: str = "—"  # resumen de las últimas 24 h
+    avg24: str = "—"
+    max24: str = "—"
 
 
 @dataclasses.dataclass
 class AlertItem:
-    """Alerta pendiente mostrada en el panel."""
+    """Alerta mostrada en el panel."""
 
     id: int
     sensor_id: str
     type: str
     message: str
     when: str
+    advice: str = ""
+    sensor_label: str = ""
+    sensor_type: str = ""
+    direction: str = "alto"  # alto | bajo
+    acknowledged: bool = False
+
+
+def _pct(value: float, scale: tuple[float, float]) -> float:
+    lo, hi = scale
+    return round(max(0.0, min(100.0, (value - lo) / (hi - lo) * 100)), 1)
+
+
+def _num(value: float, decimals: int = 1) -> str:
+    """Número con coma decimal, como se escribe en España."""
+    return f"{value:.{decimals}f}".replace(".", ",")
 
 
 def _local_time(iso_text: str | None) -> str:
@@ -61,7 +106,9 @@ def _local_time(iso_text: str | None) -> str:
 def _fmt(value: float | None) -> str:
     if value is None:
         return "—"
-    return f"{value:.0f}" if abs(value) >= 100 else f"{value:.1f}"
+    if abs(value) >= 1000:
+        return f"{value:,.0f}".replace(",", ".")
+    return f"{value:.0f}" if abs(value) >= 100 else _num(value)
 
 
 class AuthState(rx.State):
@@ -69,6 +116,8 @@ class AuthState(rx.State):
 
     username: str = ""
     role: str = ""
+    full_name: str = ""
+    avatar: str = ""  # archivo de la foto de perfil ("" = sin foto)
     login_error: str = ""
 
     @rx.var
@@ -77,7 +126,21 @@ class AuthState(rx.State):
 
     @rx.var
     def is_tecnico(self) -> bool:
-        return self.role == "tecnico"
+        """Puede configurar sensores (técnico o administrador)."""
+        return self.role in auth.TECH_ROLES
+
+    @rx.var
+    def is_admin(self) -> bool:
+        return self.role == "admin"
+
+    @rx.var
+    def display_name(self) -> str:
+        return self.full_name or self.username
+
+    @rx.var
+    def initials(self) -> str:
+        parts = (self.full_name or self.username).split()
+        return "".join(p[0] for p in parts[:2]).upper() if len(parts) > 1 else (self.username[:2].upper())
 
     @rx.var
     def role_label(self) -> str:
@@ -95,6 +158,8 @@ class AuthState(rx.State):
             return
         self.username = user.username
         self.role = user.role
+        self.full_name = user.full_name or ""
+        self.avatar = user.avatar or ""
         self.login_error = ""
         return rx.redirect("/")
 
@@ -102,6 +167,8 @@ class AuthState(rx.State):
     def logout(self):
         self.username = ""
         self.role = ""
+        self.full_name = ""
+        self.avatar = ""
         return rx.redirect("/login")
 
     @rx.event
@@ -118,11 +185,67 @@ class DashboardState(AuthState):
     parcels: list[dict[str, str]] = []
     parcel_id: str = "1"
     cards: list[SensorCard] = []
-    alerts: list[AlertItem] = []
+    alerts: list[AlertItem] = []  # pendientes
+    alert_history: list[AlertItem] = []  # ya revisadas (las últimas)
     selected_sensor: str = ""
     range_label: str = "24 h"
     chart_data: list[dict[str, float | str]] = []
     last_update: str = ""
+    # Estado del invernadero (se deduce de los sensores)
+    local_hour: float = 12.0
+    irrigating: bool = False
+    vents_open: bool = False
+    is_day: bool = True
+
+    @rx.var
+    def parcel_location(self) -> str:
+        for p in self.parcels:
+            if p["id"] == self.parcel_id:
+                return p["location"]
+        return ""
+
+    @rx.var
+    def parcel_crop(self) -> str:
+        for p in self.parcels:
+            if p["id"] == self.parcel_id:
+                return p["crop"]
+        return ""
+
+    @rx.var
+    def parcel_zone(self) -> str:
+        for p in self.parcels:
+            if p["id"] == self.parcel_id:
+                return p["zone"]
+        return ""
+
+    @rx.var
+    def summary(self) -> str:
+        """Frase de estado general del invernadero."""
+        n = len(self.alerts)
+        if n == 0:
+            return "Todo en orden"
+        return "1 aviso sin revisar" if n == 1 else f"{n} avisos sin revisar"
+
+    @rx.var
+    def chart_color(self) -> str:
+        c = self.selected_card
+        return c.color if c else "var(--nv-marca)"
+
+    # Zona correcta de la gráfica (recharts admite el número como texto)
+    @rx.var
+    def chart_low(self) -> str:
+        c = self.selected_card
+        return c.threshold_low if c and c.threshold_low else "-1000000"
+
+    @rx.var
+    def chart_high(self) -> str:
+        c = self.selected_card
+        return c.threshold_high if c and c.threshold_high else "1000000"
+
+    @rx.var
+    def has_thresholds(self) -> bool:
+        c = self.selected_card
+        return bool(c and (c.threshold_low or c.threshold_high))
 
     @rx.var
     def parcel_name(self) -> str:
@@ -150,6 +273,11 @@ class DashboardState(AuthState):
         c = self.selected_card
         return f"{c.label} ({c.unit})" if c else ""
 
+    @rx.var
+    def range_title(self) -> str:
+        return {"6 h": "últimas 6 horas", "24 h": "últimas 24 horas",
+                "48 h": "últimas 48 horas", "7 d": "últimos 7 días"}.get(self.range_label, "")
+
     @rx.event
     async def load(self):
         """Carga inicial de la página. Sin sesión, manda al login."""
@@ -158,7 +286,8 @@ class DashboardState(AuthState):
         async with Session() as session:
             parcels = await services.list_parcels(session)
         self.parcels = [
-            {"id": str(p.id), "name": p.name, "crop": p.crop, "location": p.location}
+            {"id": str(p.id), "name": p.name, "crop": p.crop, "location": p.location,
+             "zone": geo.zone_name(p.geometry), "status": "ok"}
             for p in parcels
         ]
         await self.refresh()
@@ -169,43 +298,116 @@ class DashboardState(AuthState):
         if not self.logged_in:
             return
         pid = int(self.parcel_id)
+        now = services.utcnow()
         async with Session() as session:
             readings = await services.last_readings(session, pid)
-            alerts = await services.pending_alerts(session, pid)
+            alerts = await services.recent_alerts(session, pid, limit=12)
+            histories = {
+                r["sensor_id"]: await services.history(
+                    session, r["sensor_id"], date_from=now - timedelta(hours=24), limit=200
+                )
+                for r in readings
+            }
 
-        self.cards = [
-            SensorCard(
-                sensor_id=r["sensor_id"],
-                type=r["type"],
-                label=TYPE_LABELS.get(r["type"], r["type"]),
-                unit=r["unit"],
-                value=_fmt(r["value"]),
-                updated=_local_time(r["timestamp"]),
-                range_text=(
-                    f"Rango {_fmt(r['threshold_low'])} – {_fmt(r['threshold_high'])} {r['unit']}"
-                    if r["threshold_low"] is not None or r["threshold_high"] is not None
-                    else "Sin umbrales"
-                ),
-                status=r["status"],
-                threshold_low="" if r["threshold_low"] is None else f"{r['threshold_low']:g}",
-                threshold_high="" if r["threshold_high"] is None else f"{r['threshold_high']:g}",
-            )
-            for r in readings
-        ]
-        self.alerts = [
+        self.cards = [self._card(r, histories.get(r["sensor_id"], [])) for r in readings]
+        labels = {c.sensor_id: c.label for c in self.cards}
+        items = [
             AlertItem(
                 id=a.id,
                 sensor_id=a.sensor_id,
                 type=a.type,
                 message=a.message,
                 when=_local_time(services.iso(a.timestamp)),
+                advice=services.advice_for(sensor.type, a.type),
+                sensor_label=labels.get(a.sensor_id, sensor.description),
+                sensor_type=sensor.type,
+                direction="alto" if a.type == "HIGH" else "bajo",
+                acknowledged=a.acknowledged,
             )
-            for a in alerts
+            for a, sensor in alerts
         ]
+        self.alerts = [a for a in items if not a.acknowledged]
+        self.alert_history = [a for a in items if a.acknowledged][:4]
+
+        # Estado de cada invernadero para la barra lateral
+        async with Session() as session:
+            overview = {str(o["id"]): o["status"] for o in await services.parcels_overview(session)}
+        self.parcels = [{**p, "status": overview.get(p["id"], "sin_sensores")} for p in self.parcels]
+
+        local = now + timedelta(hours=1)
+        self.local_hour = local.hour + local.minute / 60
+        by_type = {c.type: c for c in self.cards}
+        temp = by_type.get("temperatura")
+        soil = by_type.get("humedad_suelo")
+        self.vents_open = bool(temp and temp.spark and temp.spark[-1]["v"] > 24)
+        self.is_day = 8 <= self.local_hour < 18.5
+        self.irrigating = bool(soil and soil.trend == "up")
+
         if self.cards and self.selected_sensor not in [c.sensor_id for c in self.cards]:
             self.selected_sensor = self.cards[0].sensor_id
         await self._load_chart()
-        self.last_update = (services.utcnow() + timedelta(hours=1)).strftime("%H:%M:%S")
+        self.last_update = local.strftime("%H:%M:%S")
+
+    def _card(self, r: dict, rows: list) -> SensorCard:
+        """Prepara la tarjeta de un sensor: valor, tendencia, minigráfica y barra de rango."""
+        value, low, high = r["value"], r["threshold_low"], r["threshold_high"]
+        scale = SCALES.get(r["type"], (0.0, 100.0))
+        direction = "sin_datos"
+        if value is not None:
+            direction = "ok"
+            if low is not None and value < low:
+                direction = "bajo"
+            elif high is not None and value > high:
+                direction = "alto"
+
+        # Tendencia: último valor frente al de hace ~1 hora
+        trend, delta = "flat", ""
+        if len(rows) >= 5 and value is not None:
+            change = value - rows[-5].value
+            small = 0.02 * (scale[1] - scale[0])
+            trend = "up" if change > small else "down" if change < -small else "flat"
+            sign = "+" if change >= 0 else "−"
+            amount = f"{abs(change):,.0f}".replace(",", ".") if abs(change) >= 100 else _num(abs(change))
+            delta = f"{sign}{amount} {r['unit']} en 1 h"
+
+        # Minigráfica: una muestra por hora aprox.
+        step = max(1, len(rows) // 24)
+        spark = [{"v": round(x.value, 2)} for x in rows[::step]]
+
+        unit = r["unit"]
+        if low is not None and high is not None:
+            range_text = f"Bien entre {_fmt(low)} y {_fmt(high)} {unit}"
+        elif low is not None:
+            range_text = f"Bien por encima de {_fmt(low)} {unit}"
+        elif high is not None:
+            range_text = f"Bien por debajo de {_fmt(high)} {unit}"
+        else:
+            range_text = "Sin límites de alerta"
+
+        return SensorCard(
+            sensor_id=r["sensor_id"],
+            type=r["type"],
+            label=TYPE_LABELS.get(r["type"], r["type"]),
+            unit=unit,
+            value=_fmt(value),
+            updated=_local_time(r["timestamp"]),
+            range_text=range_text,
+            status=r["status"],
+            threshold_low="" if low is None else f"{low:g}",
+            threshold_high="" if high is None else f"{high:g}",
+            direction=direction,
+            trend=trend,
+            delta=delta,
+            spark=spark,
+            pos=_pct(value, scale) if value is not None else 0.0,
+            band_lo=_pct(low, scale) if low is not None else 0.0,
+            band_hi=_pct(high, scale) if high is not None else 100.0,
+            color=TYPE_COLORS.get(r["type"], "var(--nv-marca)"),
+            color_soft=TYPE_COLORS.get(r["type"], "var(--nv-marca)").replace(")", "-suave)"),
+            min24=_fmt(min(x.value for x in rows)) if rows else "—",
+            avg24=_fmt(sum(x.value for x in rows) / len(rows)) if rows else "—",
+            max24=_fmt(max(x.value for x in rows)) if rows else "—",
+        )
 
     async def _load_chart(self):
         if not self.selected_sensor:
@@ -219,8 +421,9 @@ class DashboardState(AuthState):
                 date_from=services.utcnow() - timedelta(hours=hours),
                 limit=2000,
             )
+        fmt = "%d/%m %H:%M" if hours > 24 else "%H:%M"
         self.chart_data = [
-            {"hora": (r.timestamp + timedelta(hours=1)).strftime("%d/%m %H:%M"), "valor": r.value}
+            {"hora": (r.timestamp + timedelta(hours=1)).strftime(fmt), "valor": r.value}
             for r in rows
         ]
 
@@ -229,6 +432,10 @@ class DashboardState(AuthState):
         self.parcel_id = value
         self.selected_sensor = ""
         await self.refresh()
+
+    @rx.event
+    async def set_parcel_tab(self, value: str | list[str]):
+        await self.set_parcel(value if isinstance(value, str) else value[0])
 
     @rx.event
     async def select_sensor(self, sensor_id: str):
@@ -297,3 +504,420 @@ class DashboardState(AuthState):
         self.edit_open = False
         await self.refresh()
         return rx.toast.success("Umbrales actualizados")
+
+
+class MapState(AuthState):
+    """Página del mapa: ver, dibujar, editar y borrar campos."""
+
+    fields: list[dict[str, Any]] = []
+    selected_id: int = 0
+
+    # Diálogo de crear / editar campo
+    form_open: bool = False
+    form_id: int = 0  # 0 = campo nuevo
+    form_name: str = ""
+    form_crop: str = ""
+    form_location: str = ""
+    form_area: str = ""
+    form_error: str = ""
+    _pending_geometry: dict = {}  # polígono recién dibujado (solo en el servidor)
+
+    # Diálogo de borrar
+    delete_open: bool = False
+    delete_id: int = 0
+    delete_name: str = ""
+
+    @rx.var
+    def selected_field(self) -> dict[str, Any]:
+        for f in self.fields:
+            if f["id"] == self.selected_id:
+                return f
+        return {}
+
+    @rx.var
+    def total_area(self) -> str:
+        total = sum(f["area_ha"] or 0 for f in self.fields)
+        return f"{total:.2f}"
+
+    @rx.event
+    async def load(self):
+        if not self.logged_in:
+            return rx.redirect("/login")
+        await self._reload()
+
+    async def _reload(self):
+        async with Session() as session:
+            self.fields = await services.parcels_overview(session)
+
+    @rx.event
+    def select(self, field_id: int):
+        self.selected_id = field_id
+
+    # ----- Crear -----
+
+    @rx.event
+    def on_draw(self, geometry: dict):
+        """El usuario ha terminado de dibujar un polígono: pedimos nombre y cultivo."""
+        try:
+            polygon = geo.validate_polygon(geometry)
+        except ValueError as e:
+            return rx.toast.error(str(e))
+        self._pending_geometry = polygon
+        self.form_id = 0
+        self.form_name = ""
+        self.form_crop = ""
+        self.form_location = ""
+        self.form_area = f"{geo.area_ha(polygon):.2f}"
+        self.form_error = ""
+        self.form_open = True
+
+    # ----- Editar datos -----
+
+    @rx.event
+    def open_edit(self, field_id: int):
+        for f in self.fields:
+            if f["id"] == field_id:
+                self.form_id = field_id
+                self.form_name = f["name"]
+                self.form_crop = f["crop"]
+                self.form_location = f["location"]
+                self.form_area = f"{f['area_ha'] or 0:.2f}"
+                self.form_error = ""
+                self.form_open = True
+
+    @rx.event
+    def set_form_open(self, value: bool):
+        self.form_open = value
+
+    @rx.event
+    async def save_form(self, form_data: dict):
+        """Guarda el campo nuevo o los cambios de uno existente."""
+        if not self.logged_in:
+            return
+        name = form_data.get("name", "")
+        crop = form_data.get("crop", "")
+        location = form_data.get("location", "")
+        try:
+            async with Session() as session:
+                if self.form_id == 0:
+                    parcel = await services.create_parcel(
+                        session, name, self._pending_geometry, crop, location
+                    )
+                    self.selected_id = parcel.id
+                    message = f"Campo «{parcel.name}» creado"
+                else:
+                    await services.update_parcel(
+                        session, self.form_id, name=name, crop=crop, location=location
+                    )
+                    message = "Campo actualizado"
+        except ValueError as e:
+            self.form_error = str(e)
+            return
+        self.form_open = False
+        self._pending_geometry = {}
+        await self._reload()
+        return rx.toast.success(message)
+
+    # ----- Editar contorno -----
+
+    @rx.event
+    async def on_shape_edit(self, data: dict):
+        """El usuario ha movido los vértices de un campo en el mapa."""
+        if not self.logged_in:
+            return
+        try:
+            async with Session() as session:
+                await services.update_parcel(
+                    session, int(data["id"]), geometry=data["geometry"]
+                )
+        except (ValueError, KeyError) as e:
+            await self._reload()
+            return rx.toast.error(f"No se pudo guardar el contorno: {e}")
+        await self._reload()
+        return rx.toast.success("Contorno actualizado")
+
+    # ----- Borrar -----
+
+    @rx.event
+    def ask_delete(self, field_id: int):
+        for f in self.fields:
+            if f["id"] == field_id:
+                self.delete_id = field_id
+                self.delete_name = f["name"]
+                self.delete_open = True
+
+    @rx.event
+    def set_delete_open(self, value: bool):
+        self.delete_open = value
+
+    @rx.event
+    async def confirm_delete(self):
+        if not self.logged_in:
+            return
+        self.delete_open = False
+        try:
+            async with Session() as session:
+                await services.delete_parcel(session, self.delete_id)
+        except ValueError as e:
+            return rx.toast.error(str(e))
+        if self.selected_id == self.delete_id:
+            self.selected_id = 0
+        await self._reload()
+        return rx.toast.success(f"Campo «{self.delete_name}» borrado")
+
+    # ----- Ir al panel de un campo -----
+
+    @rx.event
+    async def open_dashboard(self, field_id: int):
+        dashboard = await self.get_state(DashboardState)
+        dashboard.parcel_id = str(field_id)
+        dashboard.selected_sensor = ""
+        return rx.redirect("/")
+
+
+class UsersState(AuthState):
+    """Gestor de usuarios (solo administrador)."""
+
+    users: list[dict[str, str]] = []
+    role_options: list[dict[str, str]] = [
+        {"value": r, "label": auth.ROLE_LABELS[r], "description": auth.ROLE_DESCRIPTIONS[r]}
+        for r in auth.ROLES
+    ]
+
+    # Diálogo de crear / editar
+    form_open: bool = False
+    form_id: int = 0  # 0 = usuario nuevo
+    form_username: str = ""
+    form_full_name: str = ""
+    form_role: str = "agricultor"
+    form_error: str = ""
+
+    # Diálogo de cambiar contraseña
+    pass_open: bool = False
+    pass_id: int = 0
+    pass_username: str = ""
+    pass_error: str = ""
+
+    # Diálogo de borrar
+    delete_open: bool = False
+    delete_id: int = 0
+    delete_username: str = ""
+
+    @rx.var
+    def users_count(self) -> int:
+        return len(self.users)
+
+    @rx.event
+    async def load(self):
+        if not self.logged_in:
+            return rx.redirect("/login")
+        if not self.is_admin:
+            return [rx.redirect("/"), rx.toast.error("Solo el administrador puede gestionar usuarios")]
+        await self._reload()
+
+    async def _reload(self):
+        async with Session() as session:
+            users = await services.list_users(session)
+        self.users = [
+            {
+                "id": str(u.id),
+                "username": u.username,
+                "full_name": u.full_name or "",
+                "initials": (u.full_name or u.username)[:2].upper(),
+                "avatar": u.avatar or "",
+                "role": u.role,
+                "role_label": auth.ROLE_LABELS.get(u.role, u.role),
+                "is_me": "1" if u.username == self.username else "",
+            }
+            for u in users
+        ]
+
+    # ----- Crear y editar -----
+
+    @rx.event
+    def open_create(self):
+        self.form_id, self.form_username, self.form_full_name = 0, "", ""
+        self.form_role, self.form_error, self.form_open = "agricultor", "", True
+
+    @rx.event
+    def open_edit(self, user_id: str):
+        for u in self.users:
+            if u["id"] == user_id:
+                self.form_id = int(user_id)
+                self.form_username = u["username"]
+                self.form_full_name = u["full_name"]
+                self.form_role = u["role"]
+                self.form_error = ""
+                self.form_open = True
+
+    @rx.event
+    def set_form_open(self, value: bool):
+        self.form_open = value
+
+    @rx.event
+    def set_form_role(self, value: str):
+        self.form_role = value
+
+    @rx.event
+    async def save_form(self, form_data: dict):
+        if not self.is_admin:  # se comprueba también en el servidor
+            return
+        try:
+            async with Session() as session:
+                if self.form_id == 0:
+                    user = await services.create_user(
+                        session, form_data.get("username", ""), form_data.get("password", ""),
+                        self.form_role, form_data.get("full_name", ""),
+                    )
+                    message = f"Usuario «{user.username}» creado"
+                else:
+                    user = await services.update_user(
+                        session, self.form_id, role=self.form_role,
+                        full_name=form_data.get("full_name", ""),
+                    )
+                    message = f"Cambios de «{user.username}» guardados"
+                    if user.username == self.username:  # el admin se edita a sí mismo
+                        self.role, self.full_name = user.role, user.full_name or ""
+        except ValueError as e:
+            self.form_error = str(e)
+            return
+        self.form_open = False
+        await self._reload()
+        return rx.toast.success(message)
+
+    # ----- Contraseña -----
+
+    @rx.event
+    def open_password(self, user_id: str):
+        for u in self.users:
+            if u["id"] == user_id:
+                self.pass_id, self.pass_username = int(user_id), u["username"]
+                self.pass_error, self.pass_open = "", True
+
+    @rx.event
+    def set_pass_open(self, value: bool):
+        self.pass_open = value
+
+    @rx.event
+    async def save_password(self, form_data: dict):
+        if not self.is_admin:
+            return
+        new, repeat = form_data.get("password", ""), form_data.get("repeat", "")
+        if new != repeat:
+            self.pass_error = "Las dos contraseñas no coinciden"
+            return
+        try:
+            async with Session() as session:
+                await services.set_password(session, self.pass_id, new)
+        except ValueError as e:
+            self.pass_error = str(e)
+            return
+        self.pass_open = False
+        return rx.toast.success(f"Contraseña de «{self.pass_username}» cambiada")
+
+    # ----- Borrar -----
+
+    @rx.event
+    def ask_delete(self, user_id: str):
+        for u in self.users:
+            if u["id"] == user_id:
+                self.delete_id, self.delete_username = int(user_id), u["username"]
+                self.delete_open = True
+
+    @rx.event
+    def set_delete_open(self, value: bool):
+        self.delete_open = value
+
+    @rx.event
+    async def confirm_delete(self):
+        if not self.is_admin:
+            return
+        self.delete_open = False
+        if self.delete_username == self.username:
+            return rx.toast.error("No puedes borrar tu propio usuario")
+        try:
+            async with Session() as session:
+                await services.delete_user(session, self.delete_id)
+        except ValueError as e:
+            return rx.toast.error(str(e))
+        await self._reload()
+        return rx.toast.success(f"Usuario «{self.delete_username}» borrado")
+
+
+class SettingsState(AuthState):
+    """Ajustes del propio usuario: nombre visible y contraseña."""
+
+    profile_message: str = ""
+    password_error: str = ""
+    avatar_error: str = ""
+    uploading: bool = False
+
+    @rx.event
+    async def upload_avatar(self, files: list[rx.UploadFile]):
+        """Recibe la foto elegida, la valida, la recorta y la guarda."""
+        if not self.logged_in or not files:
+            return
+        self.uploading, self.avatar_error = True, ""
+        yield
+        try:
+            data = await files[0].read()
+            async with Session() as session:
+                self.avatar = await services.set_avatar(session, self.username, data)
+        except ValueError as e:
+            self.avatar_error = str(e)
+            self.uploading = False
+            return
+        self.uploading = False
+        yield rx.toast.success("Foto de perfil actualizada")
+
+    @rx.event
+    async def remove_avatar(self):
+        if not self.logged_in:
+            return
+        async with Session() as session:
+            await services.remove_avatar(session, self.username)
+        self.avatar = ""
+        return rx.toast.success("Foto de perfil quitada")
+
+    @rx.var
+    def role_description(self) -> str:
+        return auth.ROLE_DESCRIPTIONS.get(self.role, "")
+
+    @rx.event
+    def load(self):
+        if not self.logged_in:
+            return rx.redirect("/login")
+        self.password_error = ""
+
+    @rx.event
+    async def save_profile(self, form_data: dict):
+        if not self.logged_in:
+            return
+        async with Session() as session:
+            users = await services.list_users(session)
+            me = next((u for u in users if u.username == self.username), None)
+            if me is None:
+                return rx.toast.error("Tu usuario ya no existe")
+            await services.update_user(session, me.id, full_name=form_data.get("full_name", ""))
+        self.full_name = form_data.get("full_name", "").strip()
+        return rx.toast.success("Perfil guardado")
+
+    @rx.event
+    async def change_password(self, form_data: dict):
+        if not self.logged_in:
+            return
+        new, repeat = form_data.get("new", ""), form_data.get("repeat", "")
+        if new != repeat:
+            self.password_error = "Las dos contraseñas nuevas no coinciden"
+            return
+        try:
+            async with Session() as session:
+                await services.change_own_password(
+                    session, self.username, form_data.get("current", ""), new
+                )
+        except ValueError as e:
+            self.password_error = str(e)
+            return
+        self.password_error = ""
+        return [rx.toast.success("Contraseña cambiada"), rx.set_value("current", ""),
+                rx.set_value("new", ""), rx.set_value("repeat", "")]

@@ -15,14 +15,16 @@ class Base(DeclarativeBase):
 
 
 class User(Base):
-    """Usuario de la aplicación (agricultor o técnico)."""
+    """Usuario de la aplicación (agricultor, técnico o administrador)."""
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="agricultor")  # agricultor | tecnico
+    role: Mapped[str] = mapped_column(String(20), default="agricultor")  # agricultor|tecnico|admin
+    full_name: Mapped[str | None] = mapped_column(String(100), nullable=True)  # nombre visible
+    avatar: Mapped[str | None] = mapped_column(String(100), nullable=True)  # foto de perfil
 
 
 class Parcel(Base):
@@ -34,6 +36,9 @@ class Parcel(Base):
     name: Mapped[str] = mapped_column(String(100))
     location: Mapped[str] = mapped_column(String(200), default="")
     crop: Mapped[str] = mapped_column(String(100), default="")  # cultivo (aguacate, tomate...)
+    # Contorno del campo dibujado en el mapa (polígono GeoJSON en texto) y su superficie
+    geometry: Mapped[str | None] = mapped_column(Text, nullable=True)
+    area_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     sensors: Mapped[list[Sensor]] = relationship(back_populates="parcel")
 

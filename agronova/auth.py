@@ -7,6 +7,7 @@ Solo usa la librería estándar de Python (hashlib, hmac), sin dependencias extr
 Roles:
 - ``agricultor``: ve sus parcelas y marca alertas como revisadas.
 - ``tecnico``: lo mismo y además configura los umbrales de los sensores.
+- ``admin``: todo lo anterior y además gestiona los usuarios.
 """
 
 from __future__ import annotations
@@ -24,8 +25,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import User
 
-ROLES = ("agricultor", "tecnico")
-ROLE_LABELS = {"agricultor": "Agricultor", "tecnico": "Técnico"}
+ROLES = ("agricultor", "tecnico", "admin")
+ROLE_LABELS = {"agricultor": "Agricultor", "tecnico": "Técnico", "admin": "Administrador"}
+ROLE_DESCRIPTIONS = {
+    "agricultor": "Ve sus invernaderos y marca las alertas como revisadas.",
+    "tecnico": "Además cambia los límites de alerta de los sensores.",
+    "admin": "Además crea, edita y borra usuarios.",
+}
+# Roles que pueden configurar sensores
+TECH_ROLES = ("tecnico", "admin")
 
 # Clave para firmar los tokens de la API. En producción hay que definir
 # la variable de entorno AGRONOVA_SECRET con un valor largo y secreto.

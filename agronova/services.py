@@ -9,12 +9,14 @@ la API (api.py) y las páginas (state.py) no repitan código.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import Alert, Parcel, Sensor, SensorData
+from . import auth, geo
+from .models import Alert, Parcel, Sensor, SensorData, User
 
 
 def utcnow() -> datetime:
@@ -56,7 +58,11 @@ async def save_reading(
     timestamp: datetime | None = None,
     raw: dict | None = None,
 ) -> tuple[SensorData, Alert | None]:
-    """Guarda una lectura y, si procede, crea su alerta."""
+    """Guarda una lectura y, si se sale de los umbrales, devuelve su alerta.
+
+    Si el sensor ya tiene una alerta pendiente (sin revisar) del mismo tipo, no se
+    crea otra: así una helada de toda la noche es UNA alerta, no una cada 15 minutos.
+    """
     ts = to_utc_naive(timestamp) if timestamp else utcnow()
     reading = SensorData(
         sensor_id=sensor.id,
@@ -70,8 +76,16 @@ async def save_reading(
     result = check_thresholds(sensor, value)
     if result:
         alert_type, message = result
-        alert = Alert(sensor_id=sensor.id, timestamp=ts, type=alert_type, message=message)
-        session.add(alert)
+        alert = await session.scalar(
+            select(Alert).where(
+                Alert.sensor_id == sensor.id,
+                Alert.type == alert_type,
+                Alert.acknowledged.is_(False),
+            )
+        )
+        if alert is None:
+            alert = Alert(sensor_id=sensor.id, timestamp=ts, type=alert_type, message=message)
+            session.add(alert)
 
     await session.commit()
     return reading, alert
@@ -189,3 +203,284 @@ async def update_thresholds(
     sensor.threshold_high = high
     await session.commit()
     return sensor
+
+
+# ---------- Campos (parcelas) dibujados en el mapa ----------
+
+
+def parcel_to_dict(parcel: Parcel) -> dict:
+    """Parcela en formato JSON (la geometría como objeto GeoJSON)."""
+    return {
+        "id": parcel.id,
+        "name": parcel.name,
+        "location": parcel.location,
+        "crop": parcel.crop,
+        "area_ha": parcel.area_ha,
+        "geometry": json.loads(parcel.geometry) if parcel.geometry else None,
+    }
+
+
+async def create_parcel(
+    session: AsyncSession, name: str, geometry: dict, crop: str = "", location: str = ""
+) -> Parcel:
+    """Crea un campo a partir del polígono dibujado. Lanza ValueError si los datos no valen."""
+    name = name.strip()
+    if not name:
+        raise ValueError("El campo necesita un nombre")
+    polygon = geo.validate_polygon(geometry)
+    parcel = Parcel(
+        name=name,
+        crop=crop.strip(),
+        location=location.strip(),
+        geometry=json.dumps(polygon),
+        area_ha=geo.area_ha(polygon),
+    )
+    session.add(parcel)
+    await session.commit()
+    return parcel
+
+
+async def update_parcel(
+    session: AsyncSession,
+    parcel_id: int,
+    name: str | None = None,
+    crop: str | None = None,
+    location: str | None = None,
+    geometry: dict | None = None,
+) -> Parcel | None:
+    """Cambia los datos o el contorno de un campo. None si no existe."""
+    parcel = await session.get(Parcel, parcel_id)
+    if parcel is None:
+        return None
+    if name is not None:
+        if not name.strip():
+            raise ValueError("El campo necesita un nombre")
+        parcel.name = name.strip()
+    if crop is not None:
+        parcel.crop = crop.strip()
+    if location is not None:
+        parcel.location = location.strip()
+    if geometry is not None:
+        polygon = geo.validate_polygon(geometry)
+        parcel.geometry = json.dumps(polygon)
+        parcel.area_ha = geo.area_ha(polygon)
+    await session.commit()
+    return parcel
+
+
+async def delete_parcel(session: AsyncSession, parcel_id: int) -> bool:
+    """Borra un campo. Por seguridad no deja borrar campos que tienen sensores."""
+    parcel = await session.get(Parcel, parcel_id)
+    if parcel is None:
+        return False
+    n_sensors = await session.scalar(
+        select(func.count()).select_from(Sensor).where(Sensor.parcel_id == parcel_id)
+    )
+    if n_sensors:
+        raise ValueError(
+            f"«{parcel.name}» tiene {n_sensors} sensores. Quita los sensores antes de borrarlo."
+        )
+    await session.delete(parcel)
+    await session.commit()
+    return True
+
+
+async def parcels_overview(session: AsyncSession) -> list[dict]:
+    """Todas las parcelas con su nº de sensores y su estado (ok / alerta / sin_sensores)."""
+    readings = await last_readings(session)
+    result = []
+    for parcel in await list_parcels(session):
+        mine = [r for r in readings if r["parcel_id"] == parcel.id]
+        if not mine:
+            status = "sin_sensores"
+        elif any(r["status"] == "alerta" for r in mine):
+            status = "alerta"
+        else:
+            status = "ok"
+        result.append({**parcel_to_dict(parcel), "n_sensors": len(mine), "status": status})
+    return result
+
+
+# ---------- Consejos para cada tipo de alerta ----------
+
+ADVICE = {
+    ("temperatura", "LOW"): "Cierra ventanas y comprueba la calefacción antiheladas.",
+    ("temperatura", "HIGH"): "Abre las ventanas cenitales o despliega la malla de sombreo.",
+    ("humedad_suelo", "LOW"): "Revisa goteros y filtros, y adelanta el próximo riego.",
+    ("humedad_suelo", "HIGH"): "Suelo encharcado: retrasa el riego y revisa el drenaje.",
+    ("humedad_ambiental", "HIGH"): "Riesgo de botritis: ventila a primera hora y evita mojar las hojas.",
+    ("humedad_ambiental", "LOW"): "Ambiente muy seco: valora la nebulización a mediodía.",
+    ("luminosidad", "LOW"): "Poca luz: limpia el plástico o retira el blanqueo.",
+    ("luminosidad", "HIGH"): "Exceso de luz: blanquea el plástico o usa malla de sombreo.",
+}
+
+
+def advice_for(sensor_type: str, alert_type: str) -> str:
+    """Qué hacer ante una alerta, en lenguaje de agricultor."""
+    return ADVICE.get((sensor_type, alert_type), "Revisa el invernadero.")
+
+
+async def recent_alerts(
+    session: AsyncSession, parcel_id: int | None = None, limit: int = 30
+) -> list[tuple[Alert, Sensor]]:
+    """Alertas (pendientes y revisadas) con su sensor, las más recientes primero."""
+    query = select(Alert, Sensor).join(Sensor, Sensor.id == Alert.sensor_id)
+    if parcel_id is not None:
+        query = query.where(Sensor.parcel_id == parcel_id)
+    query = query.order_by(Alert.acknowledged, Alert.timestamp.desc()).limit(limit)
+    return list((await session.execute(query)).all())
+
+
+# ---------- Usuarios (gestión por el administrador) ----------
+
+USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,30}$")
+MIN_PASSWORD = 6
+
+
+def _check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"La contraseña necesita al menos {MIN_PASSWORD} caracteres")
+
+
+async def list_users(session: AsyncSession) -> list[User]:
+    return list((await session.scalars(select(User).order_by(User.username))).all())
+
+
+async def create_user(
+    session: AsyncSession, username: str, password: str, role: str, full_name: str = ""
+) -> User:
+    """Crea un usuario. Lanza ValueError si algún dato no vale."""
+    username = username.strip().lower()
+    if not USERNAME_RE.match(username):
+        raise ValueError("El usuario debe tener de 3 a 30 letras minúsculas, números, '.', '_' o '-'")
+    if role not in auth.ROLES:
+        raise ValueError("Rol no válido")
+    _check_password(password)
+    if await session.scalar(select(User).where(User.username == username)):
+        raise ValueError(f"Ya existe un usuario llamado «{username}»")
+    user = User(username=username, password_hash=auth.hash_password(password), role=role,
+                full_name=full_name.strip() or None)
+    session.add(user)
+    await session.commit()
+    return user
+
+
+async def _admins(session: AsyncSession) -> int:
+    return await session.scalar(select(func.count()).select_from(User).where(User.role == "admin"))
+
+
+async def update_user(
+    session: AsyncSession, user_id: int, role: str | None = None, full_name: str | None = None
+) -> User:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    if role is not None:
+        if role not in auth.ROLES:
+            raise ValueError("Rol no válido")
+        if user.role == "admin" and role != "admin" and await _admins(session) <= 1:
+            raise ValueError("Tiene que quedar al menos un administrador")
+        user.role = role
+    if full_name is not None:
+        user.full_name = full_name.strip() or None
+    await session.commit()
+    return user
+
+
+async def set_password(session: AsyncSession, user_id: int, new_password: str) -> None:
+    _check_password(new_password)
+    user = await session.get(User, user_id)
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    user.password_hash = auth.hash_password(new_password)
+    await session.commit()
+
+
+async def change_own_password(
+    session: AsyncSession, username: str, current: str, new_password: str
+) -> None:
+    """El propio usuario cambia su contraseña: tiene que saber la actual."""
+    user = await auth.authenticate(session, username, current)
+    if user is None:
+        raise ValueError("La contraseña actual no es correcta")
+    await set_password(session, user.id, new_password)
+
+
+async def delete_user(session: AsyncSession, user_id: int) -> None:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    if user.role == "admin" and await _admins(session) <= 1:
+        raise ValueError("No se puede borrar el último administrador")
+    await _remove_avatar_file(user.avatar)
+    await session.delete(user)
+    await session.commit()
+
+
+# ---------- Foto de perfil ----------
+
+AVATAR_MAX_BYTES = 5 * 1024 * 1024
+AVATAR_SIZE = 256
+
+
+def avatar_dir():
+    """Carpeta donde se guardan las fotos (uploaded_files/avatars, fuera de git)."""
+    import reflex as rx
+
+    folder = rx.get_upload_dir() / "avatars"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _square_jpeg(data: bytes) -> bytes:
+    """Comprueba que es una imagen, la recorta en cuadrado y la reduce.
+
+    Al volver a guardarla se pierden los metadatos (por ejemplo, la ubicación GPS
+    que guardan las fotos del móvil).
+    """
+    import io
+
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if len(data) > AVATAR_MAX_BYTES:
+        raise ValueError("La foto pesa demasiado: el máximo son 5 MB")
+    try:
+        img = Image.open(io.BytesIO(data))
+        img = ImageOps.exif_transpose(img)  # respeta la orientación del móvil
+    except (UnidentifiedImageError, OSError) as e:
+        raise ValueError("El archivo no es una imagen válida (usa JPG, PNG o WebP)") from e
+    img = ImageOps.fit(img.convert("RGB"), (AVATAR_SIZE, AVATAR_SIZE))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+async def set_avatar(session: AsyncSession, username: str, data: bytes) -> str:
+    """Guarda la foto de perfil de un usuario. Devuelve el nombre del archivo."""
+    import uuid
+
+    user = await session.scalar(select(User).where(User.username == username))
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    jpeg = _square_jpeg(data)
+    name = f"avatars/{user.id}-{uuid.uuid4().hex[:10]}.jpg"  # nombre nuevo: evita la caché
+    (avatar_dir().parent / name).write_bytes(jpeg)
+    await _remove_avatar_file(user.avatar)
+    user.avatar = name
+    await session.commit()
+    return name
+
+
+async def remove_avatar(session: AsyncSession, username: str) -> None:
+    user = await session.scalar(select(User).where(User.username == username))
+    if user is None:
+        return
+    await _remove_avatar_file(user.avatar)
+    user.avatar = None
+    await session.commit()
+
+
+async def _remove_avatar_file(name: str | None) -> None:
+    if name and name.startswith("avatars/") and ".." not in name:
+        path = avatar_dir().parent / name
+        path.unlink(missing_ok=True)
