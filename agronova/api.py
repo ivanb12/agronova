@@ -98,8 +98,8 @@ def current_user(authorization: str | None = Header(default=None)) -> dict:
 
 
 def require_tecnico(user: dict = Depends(current_user)) -> dict:
-    """Solo deja pasar a usuarios con rol técnico."""
-    if user.get("role") != "tecnico":
+    """Solo deja pasar a técnicos y administradores."""
+    if user.get("role") not in auth.TECH_ROLES:
         raise HTTPException(403, "Solo un técnico puede hacer esto")
     return user
 
@@ -247,9 +247,9 @@ async def get_sensor_data(
 
 @api.get("/api/dashboard")
 async def get_dashboard(parcel_id: int | None = None):
-    """Resumen: último valor de cada sensor y alertas pendientes."""
+    """Resumen: último valor de cada sensor y alertas pendientes (con consejo)."""
     async with Session() as session:
-        alerts = await services.pending_alerts(session, parcel_id)
+        alerts = await services.recent_alerts(session, parcel_id)
         return {
             "sensors": await services.last_readings(session, parcel_id),
             "alerts": [
@@ -259,8 +259,10 @@ async def get_dashboard(parcel_id: int | None = None):
                     "timestamp": services.iso(a.timestamp),
                     "type": a.type,
                     "message": a.message,
+                    "advice": services.advice_for(s.type, a.type),
                 }
-                for a in alerts
+                for a, s in alerts
+                if not a.acknowledged
             ],
         }
 

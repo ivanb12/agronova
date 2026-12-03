@@ -22,6 +22,7 @@ sync_engine = create_engine(_config.db_url)
 _NEW_COLUMNS = [
     ("parcels", "geometry", "TEXT"),
     ("parcels", "area_ha", "FLOAT"),
+    ("users", "full_name", "VARCHAR(100)"),
 ]
 
 

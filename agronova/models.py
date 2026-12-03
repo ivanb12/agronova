@@ -15,14 +15,15 @@ class Base(DeclarativeBase):
 
 
 class User(Base):
-    """Usuario de la aplicación (agricultor o técnico)."""
+    """Usuario de la aplicación (agricultor, técnico o administrador)."""
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="agricultor")  # agricultor | tecnico
+    role: Mapped[str] = mapped_column(String(20), default="agricultor")  # agricultor|tecnico|admin
+    full_name: Mapped[str | None] = mapped_column(String(100), nullable=True)  # nombre visible
 
 
 class Parcel(Base):

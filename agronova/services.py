@@ -9,13 +9,14 @@ la API (api.py) y las páginas (state.py) no repitan código.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import geo
-from .models import Alert, Parcel, Sensor, SensorData
+from . import auth, geo
+from .models import Alert, Parcel, Sensor, SensorData, User
 
 
 def utcnow() -> datetime:
@@ -298,3 +299,118 @@ async def parcels_overview(session: AsyncSession) -> list[dict]:
             status = "ok"
         result.append({**parcel_to_dict(parcel), "n_sensors": len(mine), "status": status})
     return result
+
+
+# ---------- Consejos para cada tipo de alerta ----------
+
+ADVICE = {
+    ("temperatura", "LOW"): "Cierra ventanas y comprueba la calefacción antiheladas.",
+    ("temperatura", "HIGH"): "Abre las ventanas cenitales o despliega la malla de sombreo.",
+    ("humedad_suelo", "LOW"): "Revisa goteros y filtros, y adelanta el próximo riego.",
+    ("humedad_suelo", "HIGH"): "Suelo encharcado: retrasa el riego y revisa el drenaje.",
+    ("humedad_ambiental", "HIGH"): "Riesgo de botritis: ventila a primera hora y evita mojar las hojas.",
+    ("humedad_ambiental", "LOW"): "Ambiente muy seco: valora la nebulización a mediodía.",
+    ("luminosidad", "LOW"): "Poca luz: limpia el plástico o retira el blanqueo.",
+    ("luminosidad", "HIGH"): "Exceso de luz: blanquea el plástico o usa malla de sombreo.",
+}
+
+
+def advice_for(sensor_type: str, alert_type: str) -> str:
+    """Qué hacer ante una alerta, en lenguaje de agricultor."""
+    return ADVICE.get((sensor_type, alert_type), "Revisa el invernadero.")
+
+
+async def recent_alerts(
+    session: AsyncSession, parcel_id: int | None = None, limit: int = 30
+) -> list[tuple[Alert, Sensor]]:
+    """Alertas (pendientes y revisadas) con su sensor, las más recientes primero."""
+    query = select(Alert, Sensor).join(Sensor, Sensor.id == Alert.sensor_id)
+    if parcel_id is not None:
+        query = query.where(Sensor.parcel_id == parcel_id)
+    query = query.order_by(Alert.acknowledged, Alert.timestamp.desc()).limit(limit)
+    return list((await session.execute(query)).all())
+
+
+# ---------- Usuarios (gestión por el administrador) ----------
+
+USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,30}$")
+MIN_PASSWORD = 6
+
+
+def _check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"La contraseña necesita al menos {MIN_PASSWORD} caracteres")
+
+
+async def list_users(session: AsyncSession) -> list[User]:
+    return list((await session.scalars(select(User).order_by(User.username))).all())
+
+
+async def create_user(
+    session: AsyncSession, username: str, password: str, role: str, full_name: str = ""
+) -> User:
+    """Crea un usuario. Lanza ValueError si algún dato no vale."""
+    username = username.strip().lower()
+    if not USERNAME_RE.match(username):
+        raise ValueError("El usuario debe tener de 3 a 30 letras minúsculas, números, '.', '_' o '-'")
+    if role not in auth.ROLES:
+        raise ValueError("Rol no válido")
+    _check_password(password)
+    if await session.scalar(select(User).where(User.username == username)):
+        raise ValueError(f"Ya existe un usuario llamado «{username}»")
+    user = User(username=username, password_hash=auth.hash_password(password), role=role,
+                full_name=full_name.strip() or None)
+    session.add(user)
+    await session.commit()
+    return user
+
+
+async def _admins(session: AsyncSession) -> int:
+    return await session.scalar(select(func.count()).select_from(User).where(User.role == "admin"))
+
+
+async def update_user(
+    session: AsyncSession, user_id: int, role: str | None = None, full_name: str | None = None
+) -> User:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    if role is not None:
+        if role not in auth.ROLES:
+            raise ValueError("Rol no válido")
+        if user.role == "admin" and role != "admin" and await _admins(session) <= 1:
+            raise ValueError("Tiene que quedar al menos un administrador")
+        user.role = role
+    if full_name is not None:
+        user.full_name = full_name.strip() or None
+    await session.commit()
+    return user
+
+
+async def set_password(session: AsyncSession, user_id: int, new_password: str) -> None:
+    _check_password(new_password)
+    user = await session.get(User, user_id)
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    user.password_hash = auth.hash_password(new_password)
+    await session.commit()
+
+
+async def change_own_password(
+    session: AsyncSession, username: str, current: str, new_password: str
+) -> None:
+    """El propio usuario cambia su contraseña: tiene que saber la actual."""
+    user = await auth.authenticate(session, username, current)
+    if user is None:
+        raise ValueError("La contraseña actual no es correcta")
+    await set_password(session, user.id, new_password)
+
+
+async def delete_user(session: AsyncSession, user_id: int) -> None:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    if user.role == "admin" and await _admins(session) <= 1:
+        raise ValueError("No se puede borrar el último administrador")
+    await session.delete(user)
+    await session.commit()
