@@ -8,7 +8,7 @@ from ..components.mapa import mapa_parcelas
 from ..state import MapState
 
 VERDE = "grass"
-MAP_HEIGHT = "min(70vh, 640px)"
+MAP_HEIGHT = "min(62vh, 640px)"
 
 
 def status_color(status) -> rx.Var:
@@ -236,6 +236,7 @@ def mapa_content() -> rx.Component:
                 icon="pencil-ruler",
                 size="1",
                 max_width="520px",
+                display=["none", "none", "flex"],
             ),
             direction=rx.breakpoints(initial="column", md="row"),
             gap="3",
