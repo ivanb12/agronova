@@ -13,12 +13,15 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
   <img src="docs/img/panel.jpg" alt="Panel de Agronova en ordenador" width="70%">
   <img src="docs/img/panel-movil.jpg" alt="Panel de Agronova en móvil" width="22%">
 </p>
+<p align="center">
+  <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="70%">
+</p>
 
 ## Funcionalidades
 
 - 🔐 **Login con roles**: el *agricultor* consulta sus parcelas y marca alertas; el *técnico* además configura los umbrales de alerta de cada sensor.
+- 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
-- 🗺️ **Varias parcelas**, cada una con sus sensores.
 - 📈 **Histórico** por sensor (6 h, 24 h y 48 h) con gráfica.
 - ⚠️ **Alertas** cuando un valor sale de los umbrales mínimo y máximo del sensor. Se pueden marcar como revisadas.
 - 🔌 **API REST** para que los sensores (o el simulador) envíen datos en JSON.
@@ -30,6 +33,7 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 |---|---|
 | Interfaz y lógica | Python 3.11+ con [Reflex](https://reflex.dev) |
 | API REST | FastAPI, montada dentro de Reflex |
+| Mapa | [Leaflet](https://leafletjs.com) + [Geoman](https://geoman.io) (libres), imágenes de satélite de Esri y mapa de OpenStreetMap |
 | Base de datos | SQLite (un solo fichero, `agronova.db`) con SQLAlchemy |
 | Pruebas | pytest |
 | Control de versiones | git + GitHub |
@@ -61,12 +65,25 @@ reflex run
 - Web: <http://localhost:3000>
 - API: <http://localhost:8000>. La documentación interactiva está en <http://localhost:8000/docs>.
 
+### Mapa de campos
+
+En la pestaña **Mapa** (<http://localhost:3000/mapa>):
+
+1. Pulsa el botón de **polígono** (o de **rectángulo**) en la esquina superior izquierda del mapa.
+2. Haz clic en cada esquina del campo y vuelve a pulsar el primer punto para cerrarlo.
+3. Ponle nombre, cultivo y ubicación y pulsa **Guardar**. La superficie se calcula sola.
+4. Para cambiar la forma de un campo, pulsa **Editar capas**, arrastra los vértices y pulsa **Finalizar**.
+
+Con el botón de capas (arriba a la derecha) se cambia entre la vista **satélite** y el **mapa** de calles.
+Un campo que tiene sensores no se puede borrar, para no perder sus datos por error.
+
 ### Usuarios de prueba
 
-`init_db.py` crea dos usuarios para la demo:
+`init_db.py` crea estos usuarios para la demo:
 
 | Usuario | Contraseña | Rol | Puede |
 |---|---|---|---|
+| **`admin`** | **`admin`** | Técnico | Todo (cuenta principal para la demo) |
 | `agricultor` | `agricultor123` | Agricultor | Ver el panel y marcar alertas como revisadas |
 | `tecnico` | `tecnico123` | Técnico | Lo anterior y además cambiar los umbrales de los sensores |
 
@@ -89,7 +106,10 @@ Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 | Método | Ruta | Descripción |
 |---|---|---|
 | POST | `/api/auth/login` | Inicia sesión y devuelve un token |
-| GET | `/api/parcels` | Lista de parcelas |
+| GET | `/api/parcels` | Lista de campos con contorno GeoJSON, superficie, nº de sensores y estado |
+| POST | `/api/parcels` | Crea un campo a partir de su contorno 🔐 |
+| PUT | `/api/parcels/{id}` | Cambia nombre, cultivo, ubicación o contorno 🔐 |
+| DELETE | `/api/parcels/{id}` | Borra un campo sin sensores 🔐 |
 | GET | `/api/parcels/{id}/sensors` | Sensores de una parcela |
 | POST | `/api/sensors/{sensor_id}/data` | Envía una lectura de un sensor |
 | GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
@@ -151,6 +171,11 @@ curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2
 ```
 agronova/
 ├── agronova.py     # Páginas e interfaz (componentes Reflex)
+├── pages/mapa.py   # Página del mapa de campos
+├── components/
+│   ├── mapa.py              # Componente Reflex que envuelve el mapa
+│   └── mapa_parcelas.jsx    # Mapa en React + Leaflet + Geoman (dibujar y editar)
+├── geo.py          # Validar polígonos y calcular superficie (ha)
 ├── state.py        # Estado de la interfaz: qué se muestra y cómo se actualiza
 ├── api.py          # API REST (FastAPI)
 ├── auth.py         # Usuarios, contraseñas cifradas, roles y tokens

@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import geo
 from .models import Alert, Parcel, Sensor, SensorData
 
 
@@ -189,3 +190,99 @@ async def update_thresholds(
     sensor.threshold_high = high
     await session.commit()
     return sensor
+
+
+# ---------- Campos (parcelas) dibujados en el mapa ----------
+
+
+def parcel_to_dict(parcel: Parcel) -> dict:
+    """Parcela en formato JSON (la geometría como objeto GeoJSON)."""
+    return {
+        "id": parcel.id,
+        "name": parcel.name,
+        "location": parcel.location,
+        "crop": parcel.crop,
+        "area_ha": parcel.area_ha,
+        "geometry": json.loads(parcel.geometry) if parcel.geometry else None,
+    }
+
+
+async def create_parcel(
+    session: AsyncSession, name: str, geometry: dict, crop: str = "", location: str = ""
+) -> Parcel:
+    """Crea un campo a partir del polígono dibujado. Lanza ValueError si los datos no valen."""
+    name = name.strip()
+    if not name:
+        raise ValueError("El campo necesita un nombre")
+    polygon = geo.validate_polygon(geometry)
+    parcel = Parcel(
+        name=name,
+        crop=crop.strip(),
+        location=location.strip(),
+        geometry=json.dumps(polygon),
+        area_ha=geo.area_ha(polygon),
+    )
+    session.add(parcel)
+    await session.commit()
+    return parcel
+
+
+async def update_parcel(
+    session: AsyncSession,
+    parcel_id: int,
+    name: str | None = None,
+    crop: str | None = None,
+    location: str | None = None,
+    geometry: dict | None = None,
+) -> Parcel | None:
+    """Cambia los datos o el contorno de un campo. None si no existe."""
+    parcel = await session.get(Parcel, parcel_id)
+    if parcel is None:
+        return None
+    if name is not None:
+        if not name.strip():
+            raise ValueError("El campo necesita un nombre")
+        parcel.name = name.strip()
+    if crop is not None:
+        parcel.crop = crop.strip()
+    if location is not None:
+        parcel.location = location.strip()
+    if geometry is not None:
+        polygon = geo.validate_polygon(geometry)
+        parcel.geometry = json.dumps(polygon)
+        parcel.area_ha = geo.area_ha(polygon)
+    await session.commit()
+    return parcel
+
+
+async def delete_parcel(session: AsyncSession, parcel_id: int) -> bool:
+    """Borra un campo. Por seguridad no deja borrar campos que tienen sensores."""
+    parcel = await session.get(Parcel, parcel_id)
+    if parcel is None:
+        return False
+    n_sensors = await session.scalar(
+        select(func.count()).select_from(Sensor).where(Sensor.parcel_id == parcel_id)
+    )
+    if n_sensors:
+        raise ValueError(
+            f"«{parcel.name}» tiene {n_sensors} sensores. Quita los sensores antes de borrarlo."
+        )
+    await session.delete(parcel)
+    await session.commit()
+    return True
+
+
+async def parcels_overview(session: AsyncSession) -> list[dict]:
+    """Todas las parcelas con su nº de sensores y su estado (ok / alerta / sin_sensores)."""
+    readings = await last_readings(session)
+    result = []
+    for parcel in await list_parcels(session):
+        mine = [r for r in readings if r["parcel_id"] == parcel.id]
+        if not mine:
+            status = "sin_sensores"
+        elif any(r["status"] == "alerta" for r in mine):
+            status = "alerta"
+        else:
+            status = "ok"
+        result.append({**parcel_to_dict(parcel), "n_sensors": len(mine), "status": status})
+    return result

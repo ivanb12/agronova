@@ -8,14 +8,28 @@ import math
 import random
 from datetime import datetime
 
+# Contornos aproximados de ejemplo (GeoJSON: [longitud, latitud])
 PARCELAS = [
-    {"id": 1, "name": "Finca Los Aguacates", "location": "Motril (Granada)", "crop": "Aguacate"},
-    {"id": 2, "name": "Invernadero El Soto", "location": "Chauchina (Granada)", "crop": "Tomate"},
+    {
+        "id": 1, "name": "Finca Los Aguacates", "location": "Motril (Granada)", "crop": "Aguacate",
+        "geometry": {"type": "Polygon", "coordinates": [[
+            [-3.5062, 36.7358], [-3.5041, 36.7362], [-3.5036, 36.7349],
+            [-3.5049, 36.7341], [-3.5065, 36.7346], [-3.5062, 36.7358],
+        ]]},
+    },
+    {
+        "id": 2, "name": "Invernadero El Soto", "location": "Chauchina (Granada)", "crop": "Tomate",
+        "geometry": {"type": "Polygon", "coordinates": [[
+            [-3.7712, 37.1986], [-3.7698, 37.1986], [-3.7698, 37.1979],
+            [-3.7712, 37.1979], [-3.7712, 37.1986],
+        ]]},
+    },
 ]
 
 # Usuarios de ejemplo para la demo: (usuario, contraseña, rol).
 # Son credenciales de prueba; en una instalación real hay que cambiarlas.
 USUARIOS = [
+    ("admin", "admin", "tecnico"),  # cuenta principal para la demo: todos los permisos
     ("agricultor", "agricultor123", "agricultor"),
     ("tecnico", "tecnico123", "tecnico"),
 ]

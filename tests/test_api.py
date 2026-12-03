@@ -118,3 +118,72 @@ def test_umbrales_solo_tecnico(client):
     assert r.status_code == 200 and r.json()["threshold_high"] == 40
     malo = {"threshold_low": 50, "threshold_high": 10}
     assert client.put("/api/sensors/t001/thresholds", json=malo, headers=tecnico).status_code == 400
+
+
+# ---------- Campos dibujados en el mapa ----------
+
+CUADRADO = {"type": "Polygon", "coordinates": [[
+    [-3.500, 36.730], [-3.499, 36.730], [-3.499, 36.731], [-3.500, 36.731],
+]]}
+
+
+def test_area_de_un_poligono():
+    from agronova.geo import area_ha, validate_polygon
+    poligono = validate_polygon(CUADRADO)  # lo cierra automáticamente
+    assert poligono["coordinates"][0][0] == poligono["coordinates"][0][-1]
+    # 0.001º x 0.001º a 36.7º de latitud son unos 89 m x 111 m, casi 1 ha
+    assert 0.9 < area_ha(poligono) < 1.1
+
+
+def test_poligono_invalido():
+    from agronova.geo import validate_polygon
+    with pytest.raises(ValueError):
+        validate_polygon({"type": "Point", "coordinates": [1, 2]})
+    with pytest.raises(ValueError):
+        validate_polygon({"type": "Polygon", "coordinates": [[[0, 0], [1, 1]]]})
+
+
+def test_parcelas_incluyen_geometria_y_estado(client):
+    p = client.get("/api/parcels").json()[0]
+    assert p["geometry"]["type"] == "Polygon"
+    assert p["area_ha"] > 0
+    assert p["n_sensors"] == 4
+    assert p["status"] in ("ok", "alerta")
+
+
+def test_crear_editar_y_borrar_campo(client):
+    headers = _token(client, "agricultor", "agricultor123")
+    nuevo = {"name": "Bancal del río", "crop": "Olivar", "geometry": CUADRADO}
+    assert client.post("/api/parcels", json=nuevo).status_code == 401
+
+    r = client.post("/api/parcels", json=nuevo, headers=headers)
+    assert r.status_code == 201
+    campo = r.json()
+    assert campo["name"] == "Bancal del río" and 0.9 < campo["area_ha"] < 1.1
+
+    r = client.put(f"/api/parcels/{campo['id']}", json={"crop": "Almendro"}, headers=headers)
+    assert r.json()["crop"] == "Almendro" and r.json()["name"] == "Bancal del río"
+
+    assert client.delete(f"/api/parcels/{campo['id']}", headers=headers).status_code == 200
+    assert all(p["id"] != campo["id"] for p in client.get("/api/parcels").json())
+
+
+def test_no_se_borra_campo_con_sensores(client):
+    headers = _token(client, "agricultor", "agricultor123")
+    assert client.delete("/api/parcels/1", headers=headers).status_code == 409
+
+
+def test_campo_sin_nombre_o_geometria_mala(client):
+    headers = _token(client, "agricultor", "agricultor123")
+    assert client.post("/api/parcels", json={"name": "", "geometry": CUADRADO},
+                       headers=headers).status_code == 400
+    assert client.post("/api/parcels", json={"name": "X", "geometry": {"type": "Point"}},
+                       headers=headers).status_code == 400
+
+
+def test_usuario_admin(client):
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert r.status_code == 200 and r.json()["role"] == "tecnico"
+    headers = {"Authorization": f"Bearer {r.json()['token']}"}
+    body = {"threshold_low": 5, "threshold_high": 35}
+    assert client.put("/api/sensors/t001/thresholds", json=body, headers=headers).status_code == 200

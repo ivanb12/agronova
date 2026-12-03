@@ -34,6 +34,9 @@ class Parcel(Base):
     name: Mapped[str] = mapped_column(String(100))
     location: Mapped[str] = mapped_column(String(200), default="")
     crop: Mapped[str] = mapped_column(String(100), default="")  # cultivo (aguacate, tomate...)
+    # Contorno del campo dibujado en el mapa (polígono GeoJSON en texto) y su superficie
+    geometry: Mapped[str | None] = mapped_column(Text, nullable=True)
+    area_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     sensors: Mapped[list[Sensor]] = relationship(back_populates="parcel")
 

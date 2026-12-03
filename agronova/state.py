@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 import dataclasses
+from typing import Any
 from datetime import datetime, timedelta
 
 import reflex as rx
 
-from . import auth, services
+from . import auth, geo, services
 from .db import Session
 
 # Nombres legibles de cada tipo de sensor
@@ -297,3 +298,172 @@ class DashboardState(AuthState):
         self.edit_open = False
         await self.refresh()
         return rx.toast.success("Umbrales actualizados")
+
+
+class MapState(AuthState):
+    """Página del mapa: ver, dibujar, editar y borrar campos."""
+
+    fields: list[dict[str, Any]] = []
+    selected_id: int = 0
+
+    # Diálogo de crear / editar campo
+    form_open: bool = False
+    form_id: int = 0  # 0 = campo nuevo
+    form_name: str = ""
+    form_crop: str = ""
+    form_location: str = ""
+    form_area: str = ""
+    form_error: str = ""
+    _pending_geometry: dict = {}  # polígono recién dibujado (solo en el servidor)
+
+    # Diálogo de borrar
+    delete_open: bool = False
+    delete_id: int = 0
+    delete_name: str = ""
+
+    @rx.var
+    def selected_field(self) -> dict[str, Any]:
+        for f in self.fields:
+            if f["id"] == self.selected_id:
+                return f
+        return {}
+
+    @rx.var
+    def total_area(self) -> str:
+        total = sum(f["area_ha"] or 0 for f in self.fields)
+        return f"{total:.2f}"
+
+    @rx.event
+    async def load(self):
+        if not self.logged_in:
+            return rx.redirect("/login")
+        await self._reload()
+
+    async def _reload(self):
+        async with Session() as session:
+            self.fields = await services.parcels_overview(session)
+
+    @rx.event
+    def select(self, field_id: int):
+        self.selected_id = field_id
+
+    # ----- Crear -----
+
+    @rx.event
+    def on_draw(self, geometry: dict):
+        """El usuario ha terminado de dibujar un polígono: pedimos nombre y cultivo."""
+        try:
+            polygon = geo.validate_polygon(geometry)
+        except ValueError as e:
+            return rx.toast.error(str(e))
+        self._pending_geometry = polygon
+        self.form_id = 0
+        self.form_name = ""
+        self.form_crop = ""
+        self.form_location = ""
+        self.form_area = f"{geo.area_ha(polygon):.2f}"
+        self.form_error = ""
+        self.form_open = True
+
+    # ----- Editar datos -----
+
+    @rx.event
+    def open_edit(self, field_id: int):
+        for f in self.fields:
+            if f["id"] == field_id:
+                self.form_id = field_id
+                self.form_name = f["name"]
+                self.form_crop = f["crop"]
+                self.form_location = f["location"]
+                self.form_area = f"{f['area_ha'] or 0:.2f}"
+                self.form_error = ""
+                self.form_open = True
+
+    @rx.event
+    def set_form_open(self, value: bool):
+        self.form_open = value
+
+    @rx.event
+    async def save_form(self, form_data: dict):
+        """Guarda el campo nuevo o los cambios de uno existente."""
+        if not self.logged_in:
+            return
+        name = form_data.get("name", "")
+        crop = form_data.get("crop", "")
+        location = form_data.get("location", "")
+        try:
+            async with Session() as session:
+                if self.form_id == 0:
+                    parcel = await services.create_parcel(
+                        session, name, self._pending_geometry, crop, location
+                    )
+                    self.selected_id = parcel.id
+                    message = f"Campo «{parcel.name}» creado"
+                else:
+                    await services.update_parcel(
+                        session, self.form_id, name=name, crop=crop, location=location
+                    )
+                    message = "Campo actualizado"
+        except ValueError as e:
+            self.form_error = str(e)
+            return
+        self.form_open = False
+        self._pending_geometry = {}
+        await self._reload()
+        return rx.toast.success(message)
+
+    # ----- Editar contorno -----
+
+    @rx.event
+    async def on_shape_edit(self, data: dict):
+        """El usuario ha movido los vértices de un campo en el mapa."""
+        if not self.logged_in:
+            return
+        try:
+            async with Session() as session:
+                await services.update_parcel(
+                    session, int(data["id"]), geometry=data["geometry"]
+                )
+        except (ValueError, KeyError) as e:
+            await self._reload()
+            return rx.toast.error(f"No se pudo guardar el contorno: {e}")
+        await self._reload()
+        return rx.toast.success("Contorno actualizado")
+
+    # ----- Borrar -----
+
+    @rx.event
+    def ask_delete(self, field_id: int):
+        for f in self.fields:
+            if f["id"] == field_id:
+                self.delete_id = field_id
+                self.delete_name = f["name"]
+                self.delete_open = True
+
+    @rx.event
+    def set_delete_open(self, value: bool):
+        self.delete_open = value
+
+    @rx.event
+    async def confirm_delete(self):
+        if not self.logged_in:
+            return
+        self.delete_open = False
+        try:
+            async with Session() as session:
+                await services.delete_parcel(session, self.delete_id)
+        except ValueError as e:
+            return rx.toast.error(str(e))
+        if self.selected_id == self.delete_id:
+            self.selected_id = 0
+        await self._reload()
+        return rx.toast.success(f"Campo «{self.delete_name}» borrado")
+
+    # ----- Ir al panel de un campo -----
+
+    @rx.event
+    async def open_dashboard(self, field_id: int):
+        dashboard = await self.get_state(DashboardState)
+        dashboard.parcel_id = str(field_id)
+        dashboard.selected_sensor = ""
+        return rx.redirect("/")
