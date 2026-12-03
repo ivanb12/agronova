@@ -106,6 +106,24 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
   xs = 520 px, sm = 768 px y md = 1024 px. Las listas de estilo (`display=[...]`) usan los de
   Reflex (30em, 48em, 62em...).
 
+## Cultivos y tipos de campo
+
+- `agronova/catalogo.py` contiene el catálogo: 194 cultivos (nombre, categoría, emoji y nombre
+  científico) y los 6 tipos de campo. `db.sync_catalog()` lo vuelca en la tabla `crops` al arrancar.
+- **Tablas**:
+  - `crops`: los cultivos del catálogo y los creados por los usuarios (`custom`, `created_by`).
+  - `plantings`: qué hay plantado en cada campo, con fecha, variedad y notas.
+  - `parcels.field_type`: el tipo de campo.
+  - `parcels.crop`: se mantiene como texto, con la lista de lo plantado, para la API y el mapa.
+- **Fotos**: `scripts/descargar_imagenes_cultivos.py` las descargó una vez de Wikimedia Commons.
+  - Solo acepta licencias libres y comprueba que el artículo trata de una planta.
+  - Recorta las fotos a 400 × 300 px y escribe los créditos en `docs/CREDITOS_IMAGENES.md`.
+  - Las revisamos a mano y descartamos las malas (un mapa, fotos repetidas).
+  - Si falta la foto, se muestra el emoji.
+  - Las fotos de los cultivos creados por los usuarios se guardan en `uploaded_files/crops`.
+- El simulador lee el `field_type` de cada campo y `clima.lecturas()` cambia el modelo según el tipo:
+  invernadero completo, túnel intermedio, malla con sombra, o aire libre con o sin riego.
+
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.

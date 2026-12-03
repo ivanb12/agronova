@@ -78,3 +78,17 @@ Añadid una entrada cada vez que terminéis algo importante.
   metadatos. Aparece en el menú y en la lista de usuarios.
 - **Modo oscuro** con su propia paleta y un botón para cambiar de modo. En oscuro se usa la versión
   del logo con el texto blanco. El indicador de arriba ahora dice «Última actualización».
+
+## 03/12/2026 · Catálogo de cultivos y tipos de campo (rama `feature/cultivos`)
+
+- Catálogo de **194 cultivos** con foto, buscador y categorías. Se pueden **crear cultivos** nuevos con
+  foto propia.
+- Cada campo tiene su lista de **cultivos plantados**, con fecha de siembra y variedad.
+- **Tipo de campo** (invernadero, túnel, malla, aire libre de regadío o de secano, vivero), que también
+  cambia los datos simulados.
+- **Problema:** las fotos de Wikipedia. Wikimedia rechazaba la descarga sin un contacto, y el
+  artículo «Clementino» resultó ser de un rapero. **Solución:** usamos la dirección del repositorio como
+  contacto, comprobamos que el artículo habla de una planta y preferimos el artículo en inglés, que
+  tiene fotos reales y no láminas antiguas. Revisamos las 190 fotos a mano y descartamos 5.
+- 7 pruebas nuevas (catálogo, búsqueda sin tildes, crear cultivo, plantar y quitar, fecha futura y tipo
+  de campo) y 1 del modelo de clima según el tipo de campo.
