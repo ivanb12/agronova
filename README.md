@@ -16,6 +16,7 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 
 ## Funcionalidades
 
+- 🔐 **Login con roles**: el *agricultor* consulta sus parcelas y marca alertas; el *técnico* además configura los umbrales de alerta de cada sensor.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
 - 🗺️ **Varias parcelas**, cada una con sus sensores.
 - 📈 **Histórico** por sensor (6 h, 24 h y 48 h) con gráfica.
@@ -60,6 +61,18 @@ reflex run
 - Web: <http://localhost:3000>
 - API: <http://localhost:8000>. La documentación interactiva está en <http://localhost:8000/docs>.
 
+### Usuarios de prueba
+
+`init_db.py` crea dos usuarios para la demo:
+
+| Usuario | Contraseña | Rol | Puede |
+|---|---|---|---|
+| `agricultor` | `agricultor123` | Agricultor | Ver el panel y marcar alertas como revisadas |
+| `tecnico` | `tecnico123` | Técnico | Lo anterior y además cambiar los umbrales de los sensores |
+
+> En una instalación real hay que cambiar estas contraseñas y definir la variable de
+> entorno `AGRONOVA_SECRET` (clave con la que se firman los tokens de la API).
+
 Para simular sensores enviando datos en directo, abre **otra terminal** con el entorno activado:
 
 ```bash
@@ -75,12 +88,26 @@ Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 
 | Método | Ruta | Descripción |
 |---|---|---|
+| POST | `/api/auth/login` | Inicia sesión y devuelve un token |
 | GET | `/api/parcels` | Lista de parcelas |
 | GET | `/api/parcels/{id}/sensors` | Sensores de una parcela |
 | POST | `/api/sensors/{sensor_id}/data` | Envía una lectura de un sensor |
 | GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
 | GET | `/api/dashboard?parcel_id=` | Último valor de cada sensor y alertas pendientes |
-| POST | `/api/alerts/{id}/ack` | Marca una alerta como revisada |
+| PUT | `/api/sensors/{sensor_id}/thresholds` | Cambia los umbrales 🔐 *solo técnico* |
+| POST | `/api/alerts/{id}/ack` | Marca una alerta como revisada 🔐 |
+
+🔐 = necesita la cabecera `Authorization: Bearer <token>`. Enviar y leer datos de sensores
+no necesita token, porque los sensores no inician sesión.
+
+### Iniciar sesión en la API
+
+```bash
+curl -X POST http://localhost:8000/api/auth/login   -H "Content-Type: application/json"   -d '{"username": "tecnico", "password": "tecnico123"}'
+# -> {"token": "eyJzdWIi...", "token_type": "bearer", "username": "tecnico", "role": "tecnico", "expires_in": 43200}
+
+curl -X PUT http://localhost:8000/api/sensors/t001/thresholds   -H "Authorization: Bearer <token>" -H "Content-Type: application/json"   -d '{"threshold_low": 5, "threshold_high": 35}'
+```
 
 ### Enviar un dato
 
@@ -126,6 +153,7 @@ agronova/
 ├── agronova.py     # Páginas e interfaz (componentes Reflex)
 ├── state.py        # Estado de la interfaz: qué se muestra y cómo se actualiza
 ├── api.py          # API REST (FastAPI)
+├── auth.py         # Usuarios, contraseñas cifradas, roles y tokens
 ├── services.py     # Lógica compartida: guardar lecturas, alertas, consultas
 ├── models.py       # Tablas de la base de datos
 └── db.py           # Conexión a SQLite
