@@ -30,7 +30,7 @@ from agronova.db import sync_engine, upgrade_schema  # noqa: E402
 from agronova.geo import area_ha  # noqa: E402
 from agronova.models import Alert, Base, Parcel, Sensor, SensorData, User  # noqa: E402
 from agronova.services import check_thresholds, utcnow  # noqa: E402
-from sensores import PARCELAS, SENSORES, USUARIOS, con_ruido  # noqa: E402
+from sensores import INCIDENCIAS, PARCELAS, SENSORES, USUARIOS, con_ruido  # noqa: E402
 
 DIAS_HISTORICO = 7
 INTERVALO_MIN = 15
@@ -42,9 +42,37 @@ def crear_usuarios(session: Session) -> None:
     nuevos = [u for u in USUARIOS if u[0] not in existentes]
     for username, password, role in nuevos:
         session.add(User(username=username, password_hash=hash_password(password), role=role))
+    # La cuenta "admin" de versiones anteriores era técnico: ahora es administrador
+    antiguo = session.query(User).filter_by(username="admin", role="tecnico").first()
+    if antiguo:
+        antiguo.role = "admin"
     session.commit()
     if nuevos:
         print(f"Usuarios de ejemplo creados: {', '.join(u[0] for u in nuevos)}")
+
+
+def _ventanas_incidencias(ahora) -> list[dict]:
+    """Convierte INCIDENCIAS en ventanas de tiempo concretas (UTC)."""
+    ventanas = []
+    for campo, tipo, inicio, horas, valor, revisada, causa in INCIDENCIAS:
+        if isinstance(inicio, tuple):  # (días atrás, hora local) -> UTC (invierno: UTC+1)
+            dias, hora = inicio
+            dia = ahora - timedelta(days=dias)
+            empieza = dia.replace(hour=hora, minute=0) - timedelta(hours=1)
+        else:  # "hace N h"
+            empieza = ahora - timedelta(hours=float(inicio.split()[1]))
+        ventanas.append({"campo": campo, "tipo": tipo, "inicio": empieza,
+                         "fin": empieza + timedelta(hours=horas), "valor": valor,
+                         "revisada": revisada, "causa": causa})
+    return ventanas
+
+
+def _aplicar_incidencia(valor: float, momento, inc: dict) -> float:
+    """Lleva el valor hacia el de la incidencia, con 1 h de entrada y 1 h de salida."""
+    entrada = (momento - inc["inicio"]).total_seconds() / 3600
+    salida = (inc["fin"] - momento).total_seconds() / 3600
+    peso = max(0.0, min(1.0, entrada, salida))
+    return valor + (inc["valor"] - valor) * peso
 
 
 def generar_historico(session: Session, sensores: list[Sensor]) -> int:
@@ -53,6 +81,7 @@ def generar_historico(session: Session, sensores: list[Sensor]) -> int:
     ahora = utcnow().replace(second=0, microsecond=0)
     ahora -= timedelta(minutes=ahora.minute % INTERVALO_MIN)
     momento = ahora - timedelta(days=DIAS_HISTORICO)
+    incidencias = _ventanas_incidencias(ahora)
     alertas_abiertas: set[tuple[str, str]] = set()
     lecturas_normales: dict[str, int] = {}  # lecturas seguidas dentro de rango por sensor
     total = 0
@@ -60,7 +89,12 @@ def generar_historico(session: Session, sensores: list[Sensor]) -> int:
     while momento <= ahora:
         valores = {z: clima.lecturas(z, momento) for z in set(zona.values())}
         for s in sensores:
-            valor = con_ruido(s.type, valores[zona[s.parcel_id]][s.type])
+            valor = valores[zona[s.parcel_id]][s.type]
+            activa = next((i for i in incidencias if i["campo"] == s.parcel_id
+                           and i["tipo"] == s.type and i["inicio"] <= momento <= i["fin"]), None)
+            if activa:
+                valor = _aplicar_incidencia(valor, momento, activa)
+            valor = con_ruido(s.type, valor)
             session.add(SensorData(sensor_id=s.id, timestamp=momento, value=valor))
             total += 1
 
@@ -70,9 +104,11 @@ def generar_historico(session: Session, sensores: list[Sensor]) -> int:
             lecturas_normales[s.id] = 0 if alerta else lecturas_normales.get(s.id, 0) + 1
             if alerta and (s.id, alerta[0]) not in alertas_abiertas:
                 alertas_abiertas.add((s.id, alerta[0]))
+                mensaje = alerta[1] + (f". Causa: {activa['causa']}" if activa else "")
+                revisada = activa["revisada"] if activa else momento < ahora - timedelta(hours=6)
                 session.add(Alert(
-                    sensor_id=s.id, timestamp=momento, type=alerta[0], message=alerta[1],
-                    acknowledged=momento < ahora - timedelta(hours=6),
+                    sensor_id=s.id, timestamp=momento, type=alerta[0], message=mensaje,
+                    acknowledged=revisada,
                 ))
             elif lecturas_normales[s.id] >= 4:  # 1 h seguida bien: termina el episodio
                 alertas_abiertas -= {(s.id, "LOW"), (s.id, "HIGH")}

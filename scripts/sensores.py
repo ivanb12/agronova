@@ -34,7 +34,7 @@ PARCELAS = [
 # Usuarios de ejemplo para la demo: (usuario, contraseña, rol).
 # Son credenciales de prueba; en una instalación real hay que cambiarlas.
 USUARIOS = [
-    ("admin", "admin", "tecnico"),  # cuenta principal para la demo: todos los permisos
+    ("admin", "admin", "admin"),  # cuenta principal para la demo: todos los permisos
     ("agricultor", "agricultor123", "agricultor"),
     ("tecnico", "tecnico123", "tecnico"),
 ]
@@ -73,3 +73,19 @@ def con_ruido(tipo: str, valor: float) -> float:
     if tipo.startswith("humedad"):
         valor = min(max(valor, 0.0), 100.0)  # un porcentaje no puede salir de 0-100
     return round(valor, 1)
+
+
+# Incidencias de muestra para que el histórico tenga alertas creíbles y variadas.
+# Cada una fuerza poco a poco un sensor hacia un valor durante un rato:
+#   (campo, tipo de sensor, empieza (días atrás, hora local) o "hace N h",
+#    duración en horas, valor al que llega, ¿ya revisada?, causa)
+INCIDENCIAS = [
+    (2, "temperatura", (4, 4), 3, 0.6, True,
+     "Se apagó la calefacción antiheladas de madrugada."),
+    (1, "temperatura", (2, 13), 2, 34.5, True,
+     "El motor de las ventanas cenitales se quedó atascado."),
+    (2, "humedad_suelo", "hace 30", 27, 14.0, False,
+     "Gotero obstruido en el sector 2: dos riegos sin agua."),
+    (1, "humedad_ambiental", "hace 10", 5, 97.5, False,
+     "Noche fría y sin ventilar: el plástico gotea por condensación."),
+]
