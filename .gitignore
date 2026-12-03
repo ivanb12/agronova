@@ -11,8 +11,9 @@ venv/
 reflex.lock
 assets/external/
 
-# Base de datos local (se crea con: python scripts/init_db.py)
+# Bases de datos: se sube solo agronova.db con los datos de ejemplo
 *.db
+!agronova.db
 
 # Editores / sistema
 .vscode/
