@@ -7,34 +7,59 @@ import reflex as rx
 from ..components.avatar import avatar as user_avatar
 from ..state import UsersState
 
+def role_badge(role, label) -> rx.Component:
+    return rx.badge(
+        rx.match(role, ("admin", rx.icon("shield", size=12)), ("tecnico", rx.icon("wrench", size=12)),
+                 rx.icon("sprout", size=12)),
+        label,
+        variant="soft",
+        radius="full",
+        size="2",
+        color_scheme=rx.match(role, ("admin", "violet"), ("tecnico", "blue"), "green"),
+    )
+
+
+def action(icon: str, text: str, on_click, color: str = "gray", disabled=False) -> rx.Component:
+    return rx.tooltip(
+        rx.icon_button(rx.icon(icon, size=15), size="2", variant="soft", color_scheme=color,
+                       aria_label=text, on_click=on_click, disabled=disabled),
+        content=text,
+    )
+
+
 def user_row(u: dict) -> rx.Component:
-    """Fila de la tabla: persona, rol y botones."""
+    """Fila de la tabla: persona, rol y acciones."""
     return rx.table.row(
         rx.table.cell(
             rx.hstack(
-                user_avatar(u["avatar"], u["initials"], size="32px", font_size="12px"),
+                user_avatar(
+                    u["avatar"], u["initials"], size="38px", font_size="13px",
+                    background=rx.match(u["role"], ("admin", "#ede9fe"), ("tecnico", "#dbeafe"), "#dcfce7"),
+                    color=rx.match(u["role"], ("admin", "#6d28d9"), ("tecnico", "#1d4ed8"), "#15803d"),
+                ),
                 rx.box(
-                    rx.text(rx.cond(u["full_name"] != "", u["full_name"], u["username"]),
-                            weight="bold", size="2"),
+                    rx.hstack(
+                        rx.text(rx.cond(u["full_name"] != "", u["full_name"], u["username"]),
+                                weight="bold", size="2"),
+                        rx.cond(u["is_me"] != "", rx.badge("Tú", variant="outline", size="1",
+                                                           radius="full")),
+                        spacing="2",
+                        align="center",
+                    ),
                     rx.text("@", u["username"], size="1", style={"color": "var(--nv-gris)"}),
                 ),
-                rx.cond(u["is_me"] != "", rx.badge("Tú", variant="outline", size="1")),
                 spacing="3",
                 align="center",
             ),
+            vertical_align="middle",
         ),
-        rx.table.cell(rx.badge(u["role_label"], variant="soft",
-                               color_scheme=rx.match(u["role"], ("admin", "violet"),
-                                                     ("tecnico", "blue"), "green")),
-                      vertical_align="middle"),
+        rx.table.cell(role_badge(u["role"], u["role_label"]), vertical_align="middle"),
         rx.table.cell(
             rx.hstack(
-                rx.button("Editar", size="1", variant="soft", color_scheme="gray",
-                          on_click=UsersState.open_edit(u["id"])),
-                rx.button("Contraseña", size="1", variant="soft", color_scheme="gray",
-                          on_click=UsersState.open_password(u["id"])),
-                rx.button("Borrar", size="1", variant="soft", color_scheme="red",
-                          disabled=u["is_me"] != "", on_click=UsersState.ask_delete(u["id"])),
+                action("pencil", "Editar nombre y rol", UsersState.open_edit(u["id"])),
+                action("key-round", "Cambiar contraseña", UsersState.open_password(u["id"])),
+                action("trash-2", "Borrar usuario", UsersState.ask_delete(u["id"]), color="red",
+                       disabled=u["is_me"] != ""),
                 spacing="2",
                 justify="end",
             ),
@@ -188,31 +213,49 @@ def usuarios_content() -> rx.Component:
         user_form_dialog(),
         password_dialog(),
         delete_dialog(),
-        rx.hstack(
-            rx.heading("Usuarios", size="7", weight="bold"),
+        rx.flex(
+            rx.box(
+                rx.heading("Usuarios", size="7", weight="bold", style={"letter-spacing": "-0.03em"}),
+                rx.text(UsersState.users_count, " personas pueden entrar en Agronova.", size="2",
+                        style={"color": "var(--nv-gris)"}),
+            ),
             rx.spacer(),
-            rx.button(rx.icon("plus", size=15), "Nuevo usuario", on_click=UsersState.open_create),
-            align="center",
+            rx.button(rx.icon("user-plus", size=16), "Nuevo usuario", on_click=UsersState.open_create),
+            direction=rx.breakpoints(initial="column", xs="row"),
+            gap="3",
+            align=rx.breakpoints(initial="start", xs="center"),
             width="100%",
         ),
         rx.box(
             rx.table.root(
                 rx.table.header(
                     rx.table.row(
-                        rx.table.column_header_cell("Nombre"),
+                        rx.table.column_header_cell("Persona"),
                         rx.table.column_header_cell("Rol"),
                         rx.table.column_header_cell(""),
                     )
                 ),
                 rx.table.body(rx.foreach(UsersState.users, user_row)),
-                variant="surface",
+                variant="ghost",
+                size="3",
                 width="100%",
             ),
+            padding="6px 18px",
+            class_name="nv-tarjeta",
             width="100%",
             overflow_x="auto",
         ),
+        rx.hstack(
+            rx.icon("info", size=15, color="var(--nv-gris)", flex_shrink="0"),
+            rx.text("El agricultor ve sus invernaderos; el técnico además cambia los límites de alerta; "
+                    "el administrador además gestiona los usuarios.", size="1",
+                    style={"color": "var(--nv-gris)"}),
+            spacing="2",
+            align="start",
+        ),
         spacing="4",
         padding=["16px", "20px", "28px", "32px"],
-        max_width="900px",
+        max_width="960px",
+        margin_x="auto",
         width="100%",
     )
