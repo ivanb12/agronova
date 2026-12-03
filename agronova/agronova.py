@@ -16,10 +16,11 @@ from .api import api
 from .components.avatar import avatar
 from .db import upgrade_schema
 from .pages.ajustes import ajustes_content
+from .pages.cultivos import crop_create_dialog, crop_image, crop_picker_dialog, cultivos_content
 from .pages.mapa import mapa_content
 from .pages.usuarios import usuarios_content
-from .state import (RANGES, AlertItem, AuthState, DashboardState, MapState, SensorCard,
-                    SettingsState, UsersState)
+from .state import (RANGES, AlertItem, AuthState, CropsState, DashboardState, MapState,
+                    SensorCard, SettingsState, UsersState)
 
 FUENTES = (
     "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800"
@@ -182,6 +183,7 @@ def sidebar(with_parcels: bool) -> rx.Component:
                 padding_left="12px"),
         side_link("Panel", "layout-dashboard", "/"),
         side_link("Mapa de campos", "map", "/mapa"),
+        side_link("Cultivos", "sprout", "/cultivos"),
         rx.cond(AuthState.is_admin, side_link("Usuarios", "users", "/usuarios")),
         side_link("Ajustes", "settings", "/ajustes"),
         rx.vstack(
@@ -215,6 +217,8 @@ def mobile_bar() -> rx.Component:
                                aria_label="Panel"), href="/"),
         rx.link(rx.icon_button(rx.icon("map", size=18), variant="soft", color_scheme="gray",
                                aria_label="Mapa de campos"), href="/mapa"),
+        rx.link(rx.icon_button(rx.icon("sprout", size=18), variant="soft", color_scheme="gray",
+                               aria_label="Cultivos"), href="/cultivos"),
         rx.cond(AuthState.is_admin,
                 rx.link(rx.icon_button(rx.icon("users", size=18), variant="soft", color_scheme="gray",
                                        aria_label="Usuarios"), href="/usuarios")),
@@ -273,7 +277,7 @@ def page_header() -> rx.Component:
                 rx.heading(DashboardState.parcel_name, size=rx.breakpoints(initial="7", sm="8"),
                            weight="bold", style={"letter-spacing": "-0.035em"}),
                 rx.hstack(
-                    rx.hstack(rx.icon("sprout", size=15), rx.text(DashboardState.parcel_crop),
+                    rx.hstack(rx.icon("warehouse", size=15), rx.text(DashboardState.parcel_field_type),
                               spacing="1", align="center"),
                     rx.hstack(rx.icon("map-pin", size=15), rx.text(DashboardState.parcel_location),
                               spacing="1", align="center"),
@@ -333,6 +337,59 @@ def page_header() -> rx.Component:
             wrap="wrap",
         ),
         spacing="4",
+        width="100%",
+    )
+
+
+# ---------------------------------------------------------------- cultivos plantados
+
+
+def planting_chip(p: dict) -> rx.Component:
+    return rx.hstack(
+        rx.box(crop_image(p["image"], p["emoji"], height="52px", radius="10px"),
+               width="64px", flex_shrink="0"),
+        rx.box(
+            rx.text(p["name"], size="2", weight="bold"),
+            rx.cond(p["variety"] != "",
+                    rx.text(p["variety"], size="1", style={"color": "var(--nv-gris)"},
+                            white_space="nowrap", overflow="hidden", text_overflow="ellipsis",
+                            max_width="180px")),
+            rx.text(p["since"], size="1", style={"color": "var(--nv-gris)"}, title=p["date"]),
+            min_width="0",
+        ),
+        rx.icon_button(rx.icon("x", size=14), size="1", variant="ghost", color_scheme="gray",
+                       aria_label="Quitar este cultivo del campo", title="Quitar del campo",
+                       on_click=DashboardState.remove_planting(p["id"])),
+        spacing="3",
+        align="center",
+        padding="6px 8px 6px 6px",
+        class_name="nv-tarjeta",
+        flex_shrink="0",
+    )
+
+
+def plantings_row() -> rx.Component:
+    return rx.vstack(
+        rx.hstack(
+            rx.text("Cultivos plantados", size="3", weight="bold"),
+            rx.text(DashboardState.plantings.length(), size="2", style={"color": "var(--nv-gris)"}),
+            align="baseline",
+            spacing="2",
+        ),
+        rx.box(
+            rx.hstack(
+                rx.foreach(DashboardState.plantings, planting_chip),
+                rx.button(rx.icon("plus", size=16), "Añadir cultivo", variant="soft", size="3",
+                          on_click=DashboardState.open_picker, height="66px", flex_shrink="0",
+                          border="1px dashed var(--nv-marca)"),
+                spacing="3",
+                align="center",
+                padding_bottom="4px",
+            ),
+            width="100%",
+            overflow_x="auto",
+        ),
+        spacing="2",
         width="100%",
     )
 
@@ -683,6 +740,7 @@ def thresholds_dialog() -> rx.Component:
 def index() -> rx.Component:
     content = rx.vstack(
         page_header(),
+        plantings_row(),
         rx.cond(
             DashboardState.cards.length() == 0,
             rx.callout("Este campo todavía no tiene sensores. Cuando se instalen, "
@@ -718,6 +776,8 @@ def index() -> rx.Component:
     )
     return rx.fragment(
         thresholds_dialog(),
+        crop_picker_dialog(),
+        crop_create_dialog(),
         # Refresca los datos cada 5 segundos (tiempo casi real)
         rx.moment(interval=5000, on_change=DashboardState.refresh, display="none"),
         shell(content, with_parcels=True),
@@ -815,6 +875,10 @@ def mapa() -> rx.Component:
     return shell(mapa_content())
 
 
+def cultivos() -> rx.Component:
+    return shell(cultivos_content())
+
+
 def usuarios() -> rx.Component:
     return shell(usuarios_content())
 
@@ -830,6 +894,7 @@ upgrade_schema()
 app = rx.App(api_transformer=api, stylesheets=[FUENTES, "/agronova.css"])
 app.add_page(index, title="Agronova · Panel", on_load=DashboardState.load)
 app.add_page(mapa, route="/mapa", title="Agronova · Mapa de campos", on_load=MapState.load)
+app.add_page(cultivos, route="/cultivos", title="Agronova · Cultivos", on_load=CropsState.load)
 app.add_page(usuarios, route="/usuarios", title="Agronova · Usuarios", on_load=UsersState.load)
 app.add_page(ajustes, route="/ajustes", title="Agronova · Ajustes", on_load=SettingsState.load)
 app.add_page(login, route="/login", title="Agronova · Entrar",

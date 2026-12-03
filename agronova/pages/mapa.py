@@ -44,7 +44,9 @@ def field_item(field: dict) -> rx.Component:
                 align="center",
             ),
             rx.text(
-                rx.cond(field["crop"] != "", field["crop"], "Sin cultivo"),
+                field["field_type_name"],
+                " · ",
+                rx.cond(field["crop"] != "", field["crop"], "sin cultivos"),
                 " · ",
                 field["area_ha"].to_string(),
                 " ha · ",
@@ -92,6 +94,51 @@ def field_item(field: dict) -> rx.Component:
     )
 
 
+def field_type_icon(value, size: int = 16) -> rx.Component:
+    """Icono de cada tipo de campo (los nombres de icono tienen que ser fijos)."""
+    return rx.match(
+        value,
+        ("invernadero", rx.icon("warehouse", size=size)),
+        ("tunel", rx.icon("tent", size=size)),
+        ("malla", rx.icon("grid-3x3", size=size)),
+        ("aire_libre_regadio", rx.icon("sun", size=size)),
+        ("aire_libre_secano", rx.icon("cloud-sun", size=size)),
+        rx.icon("sprout", size=size),
+    )
+
+
+def field_type_picker() -> rx.Component:
+    """Tarjetas para elegir el tipo de campo (invernadero, aire libre...)."""
+    return rx.grid(
+        rx.foreach(
+            MapState.field_types,
+            lambda t: rx.box(
+                rx.hstack(
+                    field_type_icon(t["value"]),
+                    rx.text(t["label"], size="2", weight="bold"),
+                    spacing="2",
+                    align="center",
+                ),
+                rx.text(t["description"], size="1", style={"color": "var(--nv-gris)"}),
+                on_click=MapState.set_form_field_type(t["value"]),
+                role="radio",
+                aria_checked=MapState.form_field_type == t["value"],
+                tab_index=0,
+                padding="10px",
+                border_radius="10px",
+                cursor="pointer",
+                border=rx.cond(MapState.form_field_type == t["value"],
+                               "2px solid var(--nv-marca)", "1px solid var(--nv-borde)"),
+                background=rx.cond(MapState.form_field_type == t["value"],
+                                   "var(--nv-marca-suave)", "transparent"),
+            ),
+        ),
+        columns="2",
+        spacing="2",
+        width="100%",
+    )
+
+
 def field_form_dialog() -> rx.Component:
     """Dar nombre y cultivo a un campo recién dibujado, o editar uno existente."""
     return rx.dialog.root(
@@ -108,13 +155,11 @@ def field_form_dialog() -> rx.Component:
                         required=True,
                         width="100%",
                     ),
-                    rx.text("Cultivo", size="2", weight="medium"),
-                    rx.input(
-                        name="crop",
-                        default_value=MapState.form_crop,
-                        placeholder="Ej.: Aguacate, tomate, olivar...",
-                        width="100%",
-                    ),
+                    rx.text("Tipo de campo", size="2", weight="medium"),
+                    field_type_picker(),
+                    rx.text("Lo que hay plantado se añade desde el panel del campo, "
+                            "eligiéndolo del catálogo de cultivos.", size="1",
+                            style={"color": "var(--nv-gris)"}),
                     rx.text("Ubicación", size="2", weight="medium"),
                     rx.input(
                         name="location",
