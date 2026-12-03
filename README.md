@@ -17,14 +17,14 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 <p align="center">
   <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="70%">
 </p>
-<p align="center>
-  <img src="docs/img/login_phone.png" alt="Login en versión móvil" width="70% height=50%>
+<p align="center">
+  <img src="docs/img/login_phone.png" alt="Login en versión móvil" width="240">
 </p>
-<p align="center>
-  <img src="docs/img/cultivos_phone.png" alt="Cultivos en versión móvil" width="70% height=50%>
+<p align="center">
+  <img src="docs/img/cultivos_phone.png" alt="Cultivos en versión móvil" width="240">
 </p>
-<p align="center>
-  <img src="docs/img/alertas_phone.png" alt="Alertas en versión móvil" width="70% height=50%>
+<p align="center">
+  <img src="docs/img/alertas_phone.png" alt="Alertas en versión móvil" width="240">
 </p>
 
 ## Funcionalidades
