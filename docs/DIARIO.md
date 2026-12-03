@@ -74,3 +74,7 @@ Añadid una entrada cada vez que terminéis algo importante.
 - **Rol administrador**, **gestor de usuarios** (crear, rol, contraseña, borrar) y **ajustes** de cada
   usuario (nombre visible y contraseña).
 - 5 pruebas nuevas de usuarios. Además, probamos los flujos completos en el navegador con Playwright.
+- **Foto de perfil** en Ajustes: se recorta en cuadrado, se reduce a 256 px y se le quitan los
+  metadatos. Aparece en el menú y en la lista de usuarios.
+- **Modo oscuro** con su propia paleta y un botón para cambiar de modo. En oscuro se usa la versión
+  del logo con el texto blanco. El indicador de arriba ahora dice «Última actualización».

@@ -26,7 +26,8 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 
 - 🔐 **Login con roles**: el *agricultor* consulta sus invernaderos y marca alertas; el *técnico* además configura los límites de alerta de cada sensor, y el *administrador* además gestiona los usuarios.
 - 👥 **Gestor de usuarios** (solo administrador): crear usuarios, cambiar su rol y su contraseña, y borrarlos. Siempre queda al menos un administrador.
-- ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible y su contraseña (pide la actual).
+- ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible, su contraseña (pide la actual) y su **foto de perfil**. La foto se recorta en cuadrado y pierde sus metadatos, como la ubicación GPS. Se guarda en `uploaded_files/`, que no se sube a git.
+- 🌙 **Modo claro y modo oscuro**: sigue el del sistema y se puede cambiar con un botón.
 - 🔔 **Alertas con consejo**: cada alerta explica qué ha pasado y qué conviene hacer. El histórico de ejemplo trae incidencias creíbles: fallo de la calefacción, ventanas atascadas, gotero obstruido y una noche con condensación.
 - 📊 **Resumen de 24 h**: valor actual, mínimo, media y máximo de cada sensor.
 - 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
