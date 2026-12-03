@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import auth, geo
-from .models import Alert, Parcel, Sensor, SensorData, User
+from .models import Alert, Crop, Parcel, Planting, Sensor, SensorData, User
 
 
 def utcnow() -> datetime:
@@ -208,6 +208,12 @@ async def update_thresholds(
 # ---------- Campos (parcelas) dibujados en el mapa ----------
 
 
+def _field_type_name(field_type: str | None) -> str:
+    from .catalogo import TIPOS_CAMPO_NOMBRE
+
+    return TIPOS_CAMPO_NOMBRE.get(field_type or "invernadero", "")
+
+
 def parcel_to_dict(parcel: Parcel) -> dict:
     """Parcela en formato JSON (la geometría como objeto GeoJSON)."""
     return {
@@ -216,12 +222,23 @@ def parcel_to_dict(parcel: Parcel) -> dict:
         "location": parcel.location,
         "crop": parcel.crop,
         "area_ha": parcel.area_ha,
+        "field_type": parcel.field_type or "invernadero",
+        "field_type_name": _field_type_name(parcel.field_type),
         "geometry": json.loads(parcel.geometry) if parcel.geometry else None,
     }
 
 
+def _check_field_type(field_type: str) -> str:
+    from .catalogo import TIPOS_CAMPO_NOMBRE
+
+    if field_type not in TIPOS_CAMPO_NOMBRE:
+        raise ValueError("Tipo de campo no válido")
+    return field_type
+
+
 async def create_parcel(
-    session: AsyncSession, name: str, geometry: dict, crop: str = "", location: str = ""
+    session: AsyncSession, name: str, geometry: dict, crop: str = "", location: str = "",
+    field_type: str = "invernadero",
 ) -> Parcel:
     """Crea un campo a partir del polígono dibujado. Lanza ValueError si los datos no valen."""
     name = name.strip()
@@ -234,6 +251,7 @@ async def create_parcel(
         location=location.strip(),
         geometry=json.dumps(polygon),
         area_ha=geo.area_ha(polygon),
+        field_type=_check_field_type(field_type),
     )
     session.add(parcel)
     await session.commit()
@@ -247,6 +265,7 @@ async def update_parcel(
     crop: str | None = None,
     location: str | None = None,
     geometry: dict | None = None,
+    field_type: str | None = None,
 ) -> Parcel | None:
     """Cambia los datos o el contorno de un campo. None si no existe."""
     parcel = await session.get(Parcel, parcel_id)
@@ -260,6 +279,8 @@ async def update_parcel(
         parcel.crop = crop.strip()
     if location is not None:
         parcel.location = location.strip()
+    if field_type is not None:
+        parcel.field_type = _check_field_type(field_type)
     if geometry is not None:
         polygon = geo.validate_polygon(geometry)
         parcel.geometry = json.dumps(polygon)
@@ -280,6 +301,8 @@ async def delete_parcel(session: AsyncSession, parcel_id: int) -> bool:
         raise ValueError(
             f"«{parcel.name}» tiene {n_sensors} sensores. Quita los sensores antes de borrarlo."
         )
+    for planting in (await session.scalars(select(Planting).where(Planting.parcel_id == parcel_id))).all():
+        await session.delete(planting)  # lo plantado en ese campo se borra con él
     await session.delete(parcel)
     await session.commit()
     return True
@@ -484,3 +507,118 @@ async def _remove_avatar_file(name: str | None) -> None:
     if name and name.startswith("avatars/") and ".." not in name:
         path = avatar_dir().parent / name
         path.unlink(missing_ok=True)
+
+
+# ---------- Cultivos y plantaciones ----------
+
+
+def crop_image_url(crop: Crop) -> str:
+    """URL de la foto de un cultivo ("" si no tiene: se usa el emoji)."""
+    if not crop.image:
+        return ""
+    if crop.image.startswith("/"):
+        return crop.image  # foto del catálogo, servida desde assets/
+    import reflex as rx
+
+    return f"{rx.config.get_config().api_url}/_upload/{crop.image}"  # foto subida
+
+
+def crop_to_dict(crop: Crop) -> dict:
+    return {
+        "id": crop.id, "name": crop.name, "category": crop.category, "emoji": crop.emoji,
+        "scientific_name": crop.scientific_name, "image": crop_image_url(crop),
+        "custom": crop.custom,
+    }
+
+
+async def list_crops(session: AsyncSession, search: str = "", category: str = "") -> list[Crop]:
+    """Cultivos del catálogo, con búsqueda por nombre (sin importar tildes) y categoría."""
+    import unicodedata
+
+    def plano(t: str) -> str:
+        return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+
+    crops = list((await session.scalars(select(Crop).order_by(Crop.name))).all())
+    if category:
+        crops = [c for c in crops if c.category == category]
+    if search.strip():
+        q = plano(search.strip())
+        crops = [c for c in crops if q in plano(c.name) or q in plano(c.scientific_name)]
+    return crops
+
+
+async def create_crop(
+    session: AsyncSession, name: str, category: str, username: str,
+    emoji: str = "🌱", scientific_name: str = "", photo: bytes | None = None,
+) -> Crop:
+    """Crea un cultivo que no estaba en el catálogo. La foto es opcional."""
+    import uuid
+
+    from .catalogo import CATEGORIAS
+
+    name = " ".join(name.strip().split())
+    if len(name) < 2:
+        raise ValueError("Escribe el nombre del cultivo")
+    name = name[0].upper() + name[1:]
+    if category not in CATEGORIAS:
+        raise ValueError("Elige una categoría")
+    existing = await session.scalar(select(Crop).where(func.lower(Crop.name) == name.lower()))
+    if existing:
+        raise ValueError(f"«{existing.name}» ya está en el catálogo")
+    image = ""
+    if photo:
+        jpeg = _square_jpeg(photo)
+        image = f"crops/{uuid.uuid4().hex[:12]}.jpg"
+        folder = avatar_dir().parent / "crops"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder.parent / image).write_bytes(jpeg)
+    crop = Crop(name=name, category=category, emoji=(emoji or "🌱")[:8],
+                scientific_name=scientific_name.strip(), image=image, custom=True,
+                created_by=username)
+    session.add(crop)
+    await session.commit()
+    return crop
+
+
+async def list_plantings(session: AsyncSession, parcel_id: int) -> list[tuple[Planting, Crop]]:
+    query = (select(Planting, Crop).join(Crop, Crop.id == Planting.crop_id)
+             .where(Planting.parcel_id == parcel_id).order_by(Planting.planted_on, Planting.id))
+    return list((await session.execute(query)).all())
+
+
+async def _sync_parcel_crop(session: AsyncSession, parcel_id: int) -> None:
+    """Mantiene parcels.crop (texto) con los nombres de lo plantado, para la API y el mapa."""
+    parcel = await session.get(Parcel, parcel_id)
+    if parcel is not None:
+        names = [c.name for _, c in await list_plantings(session, parcel_id)]
+        parcel.crop = ", ".join(dict.fromkeys(names))
+
+
+async def add_planting(
+    session: AsyncSession, parcel_id: int, crop_id: int,
+    planted_on: date | None = None, variety: str = "", notes: str = "",
+) -> Planting:
+    if await session.get(Parcel, parcel_id) is None:
+        raise ValueError("Campo no encontrado")
+    if await session.get(Crop, crop_id) is None:
+        raise ValueError("Cultivo no encontrado")
+    if planted_on and planted_on > date.today():
+        raise ValueError("La fecha de siembra no puede ser futura")
+    planting = Planting(parcel_id=parcel_id, crop_id=crop_id, planted_on=planted_on,
+                        variety=variety.strip()[:80], notes=notes.strip()[:300])
+    session.add(planting)
+    await session.flush()
+    await _sync_parcel_crop(session, parcel_id)
+    await session.commit()
+    return planting
+
+
+async def remove_planting(session: AsyncSession, planting_id: int) -> None:
+    planting = await session.get(Planting, planting_id)
+    if planting is None:
+        raise ValueError("Plantación no encontrada")
+    parcel_id = planting.parcel_id
+    await session.delete(planting)
+    await session.flush()
+    await _sync_parcel_crop(session, parcel_id)
+    await session.commit()

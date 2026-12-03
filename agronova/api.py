@@ -14,7 +14,7 @@ Seguridad:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -76,6 +76,10 @@ class ParcelIn(BaseModel):
     name: str | None = Field(default=None, examples=["Bancal del río"])
     crop: str | None = Field(default=None, examples=["Aguacate"])
     location: str | None = Field(default=None, examples=["Motril (Granada)"])
+    field_type: str | None = Field(
+        default=None, examples=["invernadero"],
+        description="invernadero, tunel, malla, aire_libre_regadio, aire_libre_secano o vivero",
+    )
     geometry: dict | None = Field(
         default=None,
         description="Polígono GeoJSON con coordenadas [longitud, latitud]",
@@ -138,7 +142,8 @@ async def post_parcel(data: ParcelIn, user: dict = Depends(current_user)):
     async with Session() as session:
         try:
             parcel = await services.create_parcel(
-                session, data.name or "", data.geometry, data.crop or "", data.location or ""
+                session, data.name or "", data.geometry, data.crop or "", data.location or "",
+                data.field_type or "invernadero",
             )
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
@@ -151,7 +156,8 @@ async def put_parcel(parcel_id: int, data: ParcelIn, user: dict = Depends(curren
     async with Session() as session:
         try:
             parcel = await services.update_parcel(
-                session, parcel_id, data.name, data.crop, data.location, data.geometry
+                session, parcel_id, data.name, data.crop, data.location, data.geometry,
+                data.field_type,
             )
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
@@ -289,4 +295,74 @@ async def ack_alert(alert_id: int, user: dict = Depends(current_user)):
     async with Session() as session:
         if not await services.acknowledge_alert(session, alert_id):
             raise HTTPException(404, "Alerta no encontrada")
+        return {"ok": True}
+
+
+# ---------- Cultivos y plantaciones ----------
+
+
+class CropIn(BaseModel):
+    name: str = Field(examples=["Pitahaya amarilla"])
+    category: str = Field(examples=["Subtropicales"])
+    emoji: str = "🌱"
+    scientific_name: str = ""
+
+
+class PlantingIn(BaseModel):
+    crop_id: int
+    planted_on: date | None = Field(default=None, examples=["2026-10-15"])
+    variety: str = ""
+    notes: str = ""
+
+
+@api.get("/api/crops")
+async def get_crops(search: str = "", category: str = ""):
+    """Catálogo de cultivos. Filtros opcionales: ?search=tom&category=Hortalizas de fruto"""
+    async with Session() as session:
+        return [services.crop_to_dict(c) for c in await services.list_crops(session, search, category)]
+
+
+@api.post("/api/crops", status_code=201)
+async def post_crop(data: CropIn, user: dict = Depends(current_user)):
+    """Crea un cultivo que no está en el catálogo (requiere sesión)."""
+    async with Session() as session:
+        try:
+            crop = await services.create_crop(session, data.name, data.category, user["sub"],
+                                              data.emoji, data.scientific_name)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return services.crop_to_dict(crop)
+
+
+@api.get("/api/parcels/{parcel_id}/plantings")
+async def get_plantings(parcel_id: int):
+    """Lo que está plantado en un campo."""
+    async with Session() as session:
+        return [
+            {"id": p.id, "crop": services.crop_to_dict(c), "variety": p.variety, "notes": p.notes,
+             "planted_on": p.planted_on.isoformat() if p.planted_on else None}
+            for p, c in await services.list_plantings(session, parcel_id)
+        ]
+
+
+@api.post("/api/parcels/{parcel_id}/plantings", status_code=201)
+async def post_planting(parcel_id: int, data: PlantingIn, user: dict = Depends(current_user)):
+    """Añade un cultivo a un campo (requiere sesión)."""
+    async with Session() as session:
+        try:
+            p = await services.add_planting(session, parcel_id, data.crop_id, data.planted_on,
+                                            data.variety, data.notes)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"id": p.id}
+
+
+@api.delete("/api/plantings/{planting_id}")
+async def delete_planting(planting_id: int, user: dict = Depends(current_user)):
+    """Quita un cultivo de un campo (requiere sesión)."""
+    async with Session() as session:
+        try:
+            await services.remove_planting(session, planting_id)
+        except ValueError as e:
+            raise HTTPException(404, str(e)) from e
         return {"ok": True}

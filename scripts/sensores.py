@@ -15,7 +15,7 @@ import random
 PARCELAS = [
     {
         "id": 1, "name": "Invernadero Carchuna", "location": "Carchuna, Motril (Granada)",
-        "crop": "Tomate cherry", "zona": "costa",
+        "crop": "Tomate cherry", "zona": "costa", "field_type": "invernadero",
         "geometry": {"type": "Polygon", "coordinates": [[
             [-3.4436, 36.7051], [-3.4418, 36.7053], [-3.4416, 36.7041],
             [-3.4434, 36.7039], [-3.4436, 36.7051],
@@ -23,7 +23,7 @@ PARCELAS = [
     },
     {
         "id": 2, "name": "Invernadero El Soto", "location": "Chauchina (Granada)",
-        "crop": "Lechuga", "zona": "vega",
+        "crop": "Lechuga", "zona": "vega", "field_type": "invernadero",
         "geometry": {"type": "Polygon", "coordinates": [[
             [-3.7712, 37.1986], [-3.7698, 37.1986], [-3.7698, 37.1979],
             [-3.7712, 37.1979], [-3.7712, 37.1986],
@@ -88,4 +88,13 @@ INCIDENCIAS = [
      "Gotero obstruido en el sector 2: dos riegos sin agua."),
     (1, "humedad_ambiental", "hace 10", 5, 97.5, False,
      "Noche fría y sin ventilar: el plástico gotea por condensación."),
+]
+
+
+# Lo plantado en cada campo de ejemplo: (campo, cultivo del catálogo, hace cuántos días, variedad)
+PLANTACIONES = [
+    (1, "Tomate cherry", 85, "Cherry pera"),
+    (1, "Albahaca", 60, "Genovesa (entre líneas, atrae polinizadores)"),
+    (2, "Lechuga", 42, "Romana"),
+    (2, "Espinaca", 25, "Gigante de invierno"),
 ]

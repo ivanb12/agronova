@@ -234,11 +234,46 @@ def humedad_suelo(zona: str, momento_utc: datetime) -> float:
 # ---------------------------------------------------------------- lo que miden los sensores
 
 
-def lecturas(zona: str, momento_utc: datetime) -> dict[str, float]:
-    """Lo que medirían los sensores DENTRO del invernadero (sin el error de medida)."""
+def lecturas(zona: str, momento_utc: datetime, tipo_campo: str = "invernadero") -> dict[str, float]:
+    """Lo que medirían los sensores del campo (sin el error de medida).
+
+    - invernadero / vivero: dentro del plástico (modelo completo de arriba).
+    - tunel: túnel bajo de plástico, a medio camino entre invernadero y aire libre.
+    - malla: malla de sombreo; casi la temperatura de fuera, menos luz y algo más de humedad.
+    - aire_libre_regadio: el tiempo de fuera, con riego por goteo.
+    - aire_libre_secano: el tiempo de fuera, sin riego (suelo más seco).
+    """
+    if tipo_campo in ("invernadero", "vivero"):
+        return {
+            "temperatura": round(temperatura_interior(zona, momento_utc), 2),
+            "humedad_ambiental": round(humedad_interior(zona, momento_utc), 2),
+            "humedad_suelo": round(humedad_suelo(zona, momento_utc), 2),
+            "luminosidad": round(luminosidad_interior(zona, momento_utc), 0),
+        }
+    fuera_t = temperatura_exterior(zona, momento_utc)
+    fuera_h = humedad_exterior(zona, momento_utc)
+    luz = radiacion_exterior(zona, momento_utc) * LUX_POR_WM2
+    if tipo_campo == "tunel":
+        dentro = temperatura_interior(zona, momento_utc)
+        return {
+            "temperatura": round(fuera_t + (dentro - fuera_t) * 0.6, 2),
+            "humedad_ambiental": round(min(97.0, (fuera_h + humedad_interior(zona, momento_utc)) / 2), 2),
+            "humedad_suelo": round(humedad_suelo(zona, momento_utc), 2),
+            "luminosidad": round(luz * 0.75, 0),
+        }
+    if tipo_campo == "malla":
+        return {
+            "temperatura": round(fuera_t + (0.8 if luz > 0 else 0.3), 2),
+            "humedad_ambiental": round(min(100.0, fuera_h + 4), 2),
+            "humedad_suelo": round(humedad_suelo(zona, momento_utc), 2),
+            "luminosidad": round(luz * 0.65, 0),
+        }
+    suelo = humedad_suelo(zona, momento_utc)
+    if tipo_campo == "aire_libre_secano":
+        suelo = 9 + (suelo - ZONAS[zona]["suelo_seco"]) * 0.25  # sin riego: mucho más seco
     return {
-        "temperatura": round(temperatura_interior(zona, momento_utc), 2),
-        "humedad_ambiental": round(humedad_interior(zona, momento_utc), 2),
-        "humedad_suelo": round(humedad_suelo(zona, momento_utc), 2),
-        "luminosidad": round(luminosidad_interior(zona, momento_utc), 0),
+        "temperatura": round(fuera_t, 2),
+        "humedad_ambiental": round(fuera_h, 2),
+        "humedad_suelo": round(suelo, 2),
+        "luminosidad": round(luz, 0),
     }

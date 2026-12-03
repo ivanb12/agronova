@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 import reflex as rx
 
-from . import auth, geo, services
+from . import auth, catalogo, geo, services
 from .db import Session
 
 # Nombres legibles de cada tipo de sensor
@@ -191,6 +191,42 @@ class DashboardState(AuthState):
     range_label: str = "24 h"
     chart_data: list[dict[str, float | str]] = []
     last_update: str = ""
+    # Lo plantado en el campo seleccionado
+    plantings: list[dict[str, str]] = []
+
+    async def _load_plantings(self):
+        async with Session() as session:
+            rows = await services.list_plantings(session, int(self.parcel_id))
+        today = services.utcnow().date()
+        self.plantings = [
+            {
+                "id": str(p.id), "name": c.name, "emoji": c.emoji,
+                "image": services.crop_image_url(c), "variety": p.variety,
+                "since": (f"Hace {(today - p.planted_on).days} días" if p.planted_on else "Sin fecha"),
+                "date": p.planted_on.strftime("%d/%m/%Y") if p.planted_on else "",
+            }
+            for p, c in rows
+        ]
+
+    @rx.event
+    async def remove_planting(self, planting_id: str):
+        if not self.logged_in:
+            return
+        async with Session() as session:
+            await services.remove_planting(session, int(planting_id))
+        await self._load_plantings()
+        return rx.toast.success("Cultivo quitado del campo")
+
+    @rx.event
+    async def open_picker(self):
+        """Abre el buscador de cultivos para añadir uno a este campo."""
+        picker = await self.get_state(CropsState)
+        picker.target_parcel = int(self.parcel_id)
+        picker.target_name = self.parcel_name
+        picker.picked = {}
+        picker.picker_open = True
+        await picker.load_crops()
+
     # Estado del invernadero (se deduce de los sensores)
     local_hour: float = 12.0
     irrigating: bool = False
@@ -202,6 +238,13 @@ class DashboardState(AuthState):
         for p in self.parcels:
             if p["id"] == self.parcel_id:
                 return p["location"]
+        return ""
+
+    @rx.var
+    def parcel_field_type(self) -> str:
+        for p in self.parcels:
+            if p["id"] == self.parcel_id:
+                return p["field_type_name"]
         return ""
 
     @rx.var
@@ -287,7 +330,9 @@ class DashboardState(AuthState):
             parcels = await services.list_parcels(session)
         self.parcels = [
             {"id": str(p.id), "name": p.name, "crop": p.crop, "location": p.location,
-             "zone": geo.zone_name(p.geometry), "status": "ok"}
+             "zone": geo.zone_name(p.geometry), "status": "ok",
+             "field_type": p.field_type or "invernadero",
+             "field_type_name": catalogo.TIPOS_CAMPO_NOMBRE.get(p.field_type or "invernadero", "")}
             for p in parcels
         ]
         await self.refresh()
@@ -345,6 +390,7 @@ class DashboardState(AuthState):
 
         if self.cards and self.selected_sensor not in [c.sensor_id for c in self.cards]:
             self.selected_sensor = self.cards[0].sensor_id
+        await self._load_plantings()
         await self._load_chart()
         self.last_update = local.strftime("%H:%M:%S")
 
@@ -518,6 +564,10 @@ class MapState(AuthState):
     form_name: str = ""
     form_crop: str = ""
     form_location: str = ""
+    form_field_type: str = "invernadero"
+    field_types: list[dict[str, str]] = [
+        {"value": k, "label": n, "icon": i, "description": d} for k, n, i, d in catalogo.TIPOS_CAMPO
+    ]
     form_area: str = ""
     form_error: str = ""
     _pending_geometry: dict = {}  # polígono recién dibujado (solo en el servidor)
@@ -567,6 +617,7 @@ class MapState(AuthState):
         self.form_name = ""
         self.form_crop = ""
         self.form_location = ""
+        self.form_field_type = "invernadero"
         self.form_area = f"{geo.area_ha(polygon):.2f}"
         self.form_error = ""
         self.form_open = True
@@ -581,6 +632,7 @@ class MapState(AuthState):
                 self.form_name = f["name"]
                 self.form_crop = f["crop"]
                 self.form_location = f["location"]
+                self.form_field_type = f["field_type"]
                 self.form_area = f"{f['area_ha'] or 0:.2f}"
                 self.form_error = ""
                 self.form_open = True
@@ -588,6 +640,10 @@ class MapState(AuthState):
     @rx.event
     def set_form_open(self, value: bool):
         self.form_open = value
+
+    @rx.event
+    def set_form_field_type(self, value: str):
+        self.form_field_type = value
 
     @rx.event
     async def save_form(self, form_data: dict):
@@ -601,13 +657,15 @@ class MapState(AuthState):
             async with Session() as session:
                 if self.form_id == 0:
                     parcel = await services.create_parcel(
-                        session, name, self._pending_geometry, crop, location
+                        session, name, self._pending_geometry, crop, location,
+                        self.form_field_type,
                     )
                     self.selected_id = parcel.id
                     message = f"Campo «{parcel.name}» creado"
                 else:
                     await services.update_parcel(
-                        session, self.form_id, name=name, crop=crop, location=location
+                        session, self.form_id, name=name, crop=None, location=location,
+                        field_type=self.form_field_type,
                     )
                     message = "Campo actualizado"
         except ValueError as e:
@@ -921,3 +979,149 @@ class SettingsState(AuthState):
         self.password_error = ""
         return [rx.toast.success("Contraseña cambiada"), rx.set_value("current", ""),
                 rx.set_value("new", ""), rx.set_value("repeat", "")]
+
+
+class CropsState(AuthState):
+    """Catálogo de cultivos: buscar, filtrar, crear y elegir uno para un campo."""
+
+    search: str = ""
+    category: str = ""  # "" = todas
+    crops: list[dict[str, Any]] = []
+    categories: list[str] = catalogo.CATEGORIAS
+
+    # Buscador para añadir a un campo
+    picker_open: bool = False
+    target_parcel: int = 0
+    target_name: str = ""
+    picked: dict[str, Any] = {}  # cultivo elegido (paso 2: fecha y variedad)
+    planting_error: str = ""
+
+    # Crear un cultivo nuevo
+    create_open: bool = False
+    new_name: str = ""
+    new_category: str = "Hortalizas de fruto"
+    new_emoji: str = "🌱"
+    new_scientific: str = ""
+    create_error: str = ""
+    creating: bool = False
+
+    @rx.var
+    def crops_count(self) -> int:
+        return len(self.crops)
+
+    @rx.var
+    def today(self) -> str:
+        return services.utcnow().date().isoformat()
+
+    @rx.event
+    async def load(self):
+        if not self.logged_in:
+            return rx.redirect("/login")
+        await self.load_crops()
+
+    async def load_crops(self):
+        async with Session() as session:
+            crops = await services.list_crops(session, self.search, self.category)
+        self.crops = [services.crop_to_dict(c) for c in crops]
+
+    @rx.event
+    async def set_search(self, value: str):
+        self.search = value
+        await self.load_crops()
+
+    @rx.event
+    async def set_category(self, value: str):
+        self.category = "" if value == self.category else value
+        await self.load_crops()
+
+    # ----- Elegir para un campo -----
+
+    @rx.event
+    def set_picker_open(self, value: bool):
+        self.picker_open = value
+
+    @rx.event
+    def pick(self, crop: dict):
+        self.picked = crop
+        self.planting_error = ""
+
+    @rx.event
+    def unpick(self):
+        self.picked = {}
+
+    @rx.event
+    async def add_to_parcel(self, form_data: dict):
+        """Guarda el cultivo elegido en el campo, con su fecha y variedad."""
+        if not self.logged_in or not self.picked:
+            return
+        from datetime import date
+
+        try:
+            texto = form_data.get("planted_on", "")
+            fecha = date.fromisoformat(texto) if texto else None
+            async with Session() as session:
+                await services.add_planting(session, self.target_parcel, int(self.picked["id"]),
+                                            fecha, form_data.get("variety", ""),
+                                            form_data.get("notes", ""))
+        except ValueError as e:
+            self.planting_error = str(e) if "fecha" in str(e) or "encontrad" in str(e) else "Fecha no válida"
+            return
+        name = self.picked["name"]
+        self.picker_open, self.picked = False, {}
+        dashboard = await self.get_state(DashboardState)
+        await dashboard._load_plantings()
+        return rx.toast.success(f"{name} añadido a {self.target_name}")
+
+    # ----- Crear -----
+
+    @rx.event
+    def open_create(self):
+        self.new_name = self.search.strip().capitalize()
+        self.new_category = self.category or "Hortalizas de fruto"
+        self.new_emoji, self.new_scientific, self.create_error = "🌱", "", ""
+        self.create_open = True
+
+    @rx.event
+    def set_create_open(self, value: bool):
+        self.create_open = value
+
+    @rx.event
+    def set_new_name(self, value: str):
+        self.new_name = value
+
+    @rx.event
+    def set_new_category(self, value: str):
+        self.new_category = value
+
+    @rx.event
+    def set_new_emoji(self, value: str):
+        self.new_emoji = value
+
+    @rx.event
+    def set_new_scientific(self, value: str):
+        self.new_scientific = value
+
+    @rx.event
+    async def create_crop(self, files: list[rx.UploadFile]):
+        """Crea el cultivo (con la foto si se ha elegido una)."""
+        if not self.logged_in:
+            return
+        self.creating, self.create_error = True, ""
+        yield
+        try:
+            photo = await files[0].read() if files else None
+            async with Session() as session:
+                crop = await services.create_crop(session, self.new_name, self.new_category,
+                                                  self.username, self.new_emoji,
+                                                  self.new_scientific, photo)
+                created = services.crop_to_dict(crop)
+        except ValueError as e:
+            self.create_error, self.creating = str(e), False
+            return
+        self.creating, self.create_open = False, False
+        self.search, self.category = "", ""
+        await self.load_crops()
+        if self.picker_open:  # si veníamos de añadir a un campo, queda elegido
+            self.picked = created
+        yield rx.clear_selected_files("crop_photo")
+        yield rx.toast.success(f"Cultivo «{created['name']}» creado")

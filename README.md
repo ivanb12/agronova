@@ -25,6 +25,9 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 - ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible, su contraseña (pide la actual) y su **foto de perfil**. La foto se recorta en cuadrado y pierde sus metadatos, como la ubicación GPS. Se guarda en `uploaded_files/`, que no se sube a git.
 - 🌙 **Modo claro y modo oscuro**: sigue el del sistema y se puede cambiar con un botón.
 - 🔔 **Alertas con consejo**: cada alerta explica qué ha pasado y qué conviene hacer. El histórico de ejemplo trae incidencias creíbles: fallo de la calefacción, ventanas atascadas, gotero obstruido y una noche con condensación.
+- 🌱 **Catálogo de cultivos**: 194 cultivos en 18 categorías, con especial atención a los subtropicales de la Costa Tropical. Tiene buscador (sin importar las tildes) y filtros por categoría, y 185 fotos reales de Wikimedia Commons guardadas en el proyecto, así que no hace falta internet. Si un cultivo no está, se **crea** con su foto. Créditos de las fotos en [docs/CREDITOS_IMAGENES.md](docs/CREDITOS_IMAGENES.md).
+- 🪴 **Cultivos plantados en cada campo**: se eligen del catálogo con su fecha de siembra, variedad y notas, y el panel muestra cuántos días llevan plantados.
+- 🏠 **Tipo de campo**: invernadero, túnel, malla o umbráculo, aire libre de regadío, aire libre de secano o vivero. El simulador lo tiene en cuenta: dentro del plástico hace más calor que fuera, la malla da sombra y en secano el suelo está más seco.
 - 📊 **Resumen de 24 h**: valor actual, mínimo, media y máximo de cada sensor.
 - 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.

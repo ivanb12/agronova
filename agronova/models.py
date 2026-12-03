@@ -4,9 +4,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -39,6 +39,8 @@ class Parcel(Base):
     # Contorno del campo dibujado en el mapa (polígono GeoJSON en texto) y su superficie
     geometry: Mapped[str | None] = mapped_column(Text, nullable=True)
     area_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # invernadero | tunel | malla | aire_libre_regadio | aire_libre_secano | vivero
+    field_type: Mapped[str] = mapped_column(String(30), default="invernadero")
 
     sensors: Mapped[list[Sensor]] = relationship(back_populates="parcel")
 
@@ -84,3 +86,32 @@ class Alert(Base):
     type: Mapped[str] = mapped_column(String(10))  # LOW | HIGH
     message: Mapped[str] = mapped_column(String(300))
     acknowledged: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Crop(Base):
+    """Cultivo del catálogo (o creado por un usuario si no estaba)."""
+
+    __tablename__ = "crops"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    category: Mapped[str] = mapped_column(String(60))
+    emoji: Mapped[str] = mapped_column(String(10), default="🌱")
+    scientific_name: Mapped[str] = mapped_column(String(120), default="")
+    # Foto: "/cultivos/x.jpg" (catálogo, en assets) o "crops/x.jpg" (subida, en uploaded_files)
+    image: Mapped[str] = mapped_column(String(150), default="")
+    custom: Mapped[bool] = mapped_column(Boolean, default=False)  # creado por un usuario
+    created_by: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+
+class Planting(Base):
+    """Algo plantado en un campo: qué cultivo, desde cuándo y qué variedad."""
+
+    __tablename__ = "plantings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    parcel_id: Mapped[int] = mapped_column(ForeignKey("parcels.id"), index=True)
+    crop_id: Mapped[int] = mapped_column(ForeignKey("crops.id"))
+    planted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    variety: Mapped[str] = mapped_column(String(80), default="")
+    notes: Mapped[str] = mapped_column(String(300), default="")

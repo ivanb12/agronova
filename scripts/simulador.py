@@ -41,7 +41,8 @@ def cargar_sensores(client: httpx.Client) -> list[dict]:
     for campo in client.get("/api/parcels").json():
         zona = clima.zona_por_coordenadas(*center(campo["geometry"])) if campo.get("geometry") else "vega"
         for s in client.get(f"/api/parcels/{campo['id']}/sensors").json():
-            sensores.append({**s, "campo": campo["name"], "zona": zona})
+            sensores.append({**s, "campo": campo["name"], "zona": zona,
+                             "tipo_campo": campo.get("field_type", "invernadero")})
     return sensores
 
 
@@ -79,10 +80,11 @@ def main() -> None:
         while True:
             ahora = datetime.now(timezone.utc)
             momento = ahora.replace(tzinfo=None)
-            modelo = {z: clima.lecturas(z, momento) for z in {s["zona"] for s in sensores}}
+            claves = {(s["zona"], s["tipo_campo"]) for s in sensores}
+            modelo = {k: clima.lecturas(k[0], momento, k[1]) for k in claves}
 
             for s in sensores:
-                valor = con_ruido(s["type"], modelo[s["zona"]][s["type"]])
+                valor = con_ruido(s["type"], modelo[(s["zona"], s["tipo_campo"])][s["type"]])
                 if random.random() < args.anomalias:
                     valor = valor_anomalo(s) or valor
                 payload = {
