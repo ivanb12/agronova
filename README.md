@@ -48,7 +48,23 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 | Pruebas | pytest |
 | Control de versiones | git + GitHub |
 
-## Instalación
+## Arranque rápido
+
+**Windows**: doble clic en **`iniciar.bat`**. **Linux o macOS**: `./iniciar.sh`.
+
+El script lo hace todo:
+1. La primera vez crea el entorno de Python e instala las dependencias (tarda unos minutos).
+2. Si no existe la base de datos, la crea con los datos de ejemplo.
+3. Arranca la web y el **simulador de sensores**, que guarda sus mensajes en `logs/simulador.log`.
+4. Abre el navegador en <http://localhost:3000>. Entra con `admin` / `admin`.
+
+Para pararlo todo, pulsa **Ctrl+C** en la ventana. Si Windows pregunta «¿Desea terminar el trabajo
+por lotes?», responde `S`.
+
+Opciones: `iniciar.bat --reset` regenera la base de datos de ejemplo, y `iniciar.bat --sin-simulador`
+arranca sin datos simulados. Si ya tienes el entorno activado, también vale `python iniciar.py`.
+
+## Instalación paso a paso
 
 Requisitos: **Python 3.11 o superior** y git.
 
