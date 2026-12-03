@@ -92,3 +92,16 @@ Añadid una entrada cada vez que terminéis algo importante.
   tiene fotos reales y no láminas antiguas. Revisamos las 190 fotos a mano y descartamos 5.
 - 7 pruebas nuevas (catálogo, búsqueda sin tildes, crear cultivo, plantar y quitar, fecha futura y tipo
   de campo) y 1 del modelo de clima según el tipo de campo.
+
+## 03/12/2026 · Usuarios y Ajustes más cuidados (rama `feature/estetica-usuarios`)
+
+- **Ajustes**:
+  - Cabecera de perfil con la franja de colores del logo y la foto grande, con un botón de cámara encima.
+  - Pestañas Perfil, Seguridad y Apariencia.
+  - Al escribir la contraseña nueva se ve un medidor de fortaleza, y hay un botón para mostrarla u ocultarla.
+  - En Apariencia, tarjetas con una miniatura para elegir el modo claro, el oscuro o el del sistema.
+- **Usuarios**:
+  - Resumen con el número de personas, administradores, técnicos y agricultores.
+  - Buscador y filtro por rol.
+  - Una tarjeta por persona, con su color de rol y un menú «⋯» con las acciones.
+- En el móvil, la barra superior solo muestra el emblema del logo para que quepan todos los botones.
