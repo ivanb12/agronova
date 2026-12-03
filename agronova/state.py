@@ -761,42 +761,9 @@ class UsersState(AuthState):
     delete_id: int = 0
     delete_username: str = ""
 
-    search: str = ""
-    role_filter: str = "todos"
-
     @rx.var
     def users_count(self) -> int:
         return len(self.users)
-
-    @rx.var
-    def filtered_users(self) -> list[dict[str, str]]:
-        """Usuarios que encajan con la búsqueda y el filtro de rol."""
-        q = self.search.strip().lower()
-        return [
-            u for u in self.users
-            if (self.role_filter == "todos" or u["role"] == self.role_filter)
-            and (not q or q in u["username"] or q in u["full_name"].lower())
-        ]
-
-    @rx.var
-    def count_admin(self) -> int:
-        return sum(u["role"] == "admin" for u in self.users)
-
-    @rx.var
-    def count_tecnico(self) -> int:
-        return sum(u["role"] == "tecnico" for u in self.users)
-
-    @rx.var
-    def count_agricultor(self) -> int:
-        return sum(u["role"] == "agricultor" for u in self.users)
-
-    @rx.event
-    def set_search(self, value: str):
-        self.search = value
-
-    @rx.event
-    def set_role_filter(self, value: str | list[str]):
-        self.role_filter = value if isinstance(value, str) else value[0]
 
     @rx.event
     async def load(self):
@@ -941,35 +908,6 @@ class SettingsState(AuthState):
 
     profile_message: str = ""
     password_error: str = ""
-    tab: str = "perfil"  # perfil | seguridad | apariencia
-    show_password: bool = False
-    password_strength: int = 0  # 0 (vacía) .. 4 (muy segura)
-
-    @rx.var
-    def strength_label(self) -> str:
-        return ["", "Muy débil", "Débil", "Buena", "Muy segura"][self.password_strength]
-
-    @rx.event
-    def set_tab(self, value: str):
-        self.tab = value
-
-    @rx.event
-    def toggle_show_password(self):
-        self.show_password = not self.show_password
-
-    @rx.event
-    def check_strength(self, value: str):
-        """Fortaleza aproximada: longitud y variedad de caracteres."""
-        if not value:
-            self.password_strength = 0
-            return
-        score = 1
-        score += len(value) >= 8
-        score += len(value) >= 12
-        variedad = sum([any(c.islower() for c in value), any(c.isupper() for c in value),
-                        any(c.isdigit() for c in value), any(not c.isalnum() for c in value)])
-        score += variedad >= 3
-        self.password_strength = min(4, score if len(value) >= 6 else 1)
     avatar_error: str = ""
     uploading: bool = False
 
@@ -1040,7 +978,6 @@ class SettingsState(AuthState):
             self.password_error = str(e)
             return
         self.password_error = ""
-        self.password_strength = 0
         return [rx.toast.success("Contraseña cambiada"), rx.set_value("current", ""),
                 rx.set_value("new", ""), rx.set_value("repeat", "")]
 
