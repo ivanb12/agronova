@@ -79,7 +79,8 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-python scripts/init_db.py      # crea agronova.db con 2 invernaderos, 8 sensores y 7 días de datos
+# La base de datos de ejemplo (agronova.db) ya viene en el repositorio.
+python scripts/init_db.py --reset   # opcional: la regenera con las fechas de hoy
 ```
 
 ## Ejecución

@@ -112,3 +112,5 @@ Añadid una entrada cada vez que terminéis algo importante.
   usuarios con botones de icono, y Ajustes en bloques (perfil con foto, datos, contraseña y sesión).
 - Nuevo **`iniciar.bat`** / **`iniciar.sh`** / **`iniciar.py`**: con un doble clic se crea el entorno,
   se prepara la base de datos y arrancan la web y el simulador. Ctrl+C lo para todo.
+- Subimos **`agronova.db`** con los datos de ejemplo para que la web funcione nada más clonar el
+  repositorio. Los cambios que hace la app al usarla no se suben (ver `CONTRIBUTING.md`).
