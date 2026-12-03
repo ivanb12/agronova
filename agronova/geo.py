@@ -62,3 +62,16 @@ def center(geometry: dict) -> tuple[float, float]:
     lat = sum(p[1] for p in ring) / len(ring)
     lon = sum(p[0] for p in ring) / len(ring)
     return round(lat, 6), round(lon, 6)
+
+
+def zone_name(geometry: str | dict | None) -> str:
+    """Zona climática de un campo según su latitud (provincia de Granada).
+
+    Por debajo de ~36,85º estamos en la Costa Tropical; por encima, en el interior.
+    """
+    if not geometry:
+        return ""
+    if isinstance(geometry, str):
+        geometry = json.loads(geometry)
+    lat, _ = center(geometry)
+    return "Costa Tropical" if lat < 36.85 else "Vega de Granada"
