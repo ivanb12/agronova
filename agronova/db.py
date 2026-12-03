@@ -23,6 +23,7 @@ _NEW_COLUMNS = [
     ("parcels", "geometry", "TEXT"),
     ("parcels", "area_ha", "FLOAT"),
     ("users", "full_name", "VARCHAR(100)"),
+    ("users", "avatar", "VARCHAR(100)"),
 ]
 
 

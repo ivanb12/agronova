@@ -24,6 +24,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), default="agricultor")  # agricultor|tecnico|admin
     full_name: Mapped[str | None] = mapped_column(String(100), nullable=True)  # nombre visible
+    avatar: Mapped[str | None] = mapped_column(String(100), nullable=True)  # foto de perfil
 
 
 class Parcel(Base):

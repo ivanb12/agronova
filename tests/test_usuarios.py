@@ -90,3 +90,44 @@ def test_admin_puede_configurar_sensores_por_api():
         h = {"Authorization": f"Bearer {r.json()['token']}"}
         assert c.put("/api/sensors/t001/thresholds", json={"threshold_low": 10, "threshold_high": 32},
                      headers=h).status_code == 200
+
+
+# ---------- Foto de perfil ----------
+
+
+def _jpeg(ancho=800, alto=500) -> bytes:
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (ancho, alto), "#2e7d32").save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def test_foto_de_perfil_se_recorta_en_cuadrado():
+    import io
+
+    from PIL import Image
+
+    async def subir():
+        async with Session() as s:
+            return await services.set_avatar(s, "admin", _jpeg())
+    nombre = run(subir())
+    ruta = services.avatar_dir().parent / nombre
+    assert Image.open(io.BytesIO(ruta.read_bytes())).size == (256, 256)
+
+    async def quitar():
+        async with Session() as s:
+            await services.remove_avatar(s, "admin")
+    run(quitar())
+    assert not ruta.exists()  # al quitarla se borra el archivo
+
+
+def test_foto_no_valida_o_demasiado_grande():
+    async def subir(datos):
+        async with Session() as s:
+            await services.set_avatar(s, "admin", datos)
+    with pytest.raises(ValueError):
+        run(subir(b"esto no es una imagen"))
+    with pytest.raises(ValueError):
+        run(subir(b"0" * (services.AVATAR_MAX_BYTES + 1)))

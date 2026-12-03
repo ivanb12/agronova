@@ -412,5 +412,75 @@ async def delete_user(session: AsyncSession, user_id: int) -> None:
         raise ValueError("Usuario no encontrado")
     if user.role == "admin" and await _admins(session) <= 1:
         raise ValueError("No se puede borrar el último administrador")
+    await _remove_avatar_file(user.avatar)
     await session.delete(user)
     await session.commit()
+
+
+# ---------- Foto de perfil ----------
+
+AVATAR_MAX_BYTES = 5 * 1024 * 1024
+AVATAR_SIZE = 256
+
+
+def avatar_dir():
+    """Carpeta donde se guardan las fotos (uploaded_files/avatars, fuera de git)."""
+    import reflex as rx
+
+    folder = rx.get_upload_dir() / "avatars"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _square_jpeg(data: bytes) -> bytes:
+    """Comprueba que es una imagen, la recorta en cuadrado y la reduce.
+
+    Al volver a guardarla se pierden los metadatos (por ejemplo, la ubicación GPS
+    que guardan las fotos del móvil).
+    """
+    import io
+
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if len(data) > AVATAR_MAX_BYTES:
+        raise ValueError("La foto pesa demasiado: el máximo son 5 MB")
+    try:
+        img = Image.open(io.BytesIO(data))
+        img = ImageOps.exif_transpose(img)  # respeta la orientación del móvil
+    except (UnidentifiedImageError, OSError) as e:
+        raise ValueError("El archivo no es una imagen válida (usa JPG, PNG o WebP)") from e
+    img = ImageOps.fit(img.convert("RGB"), (AVATAR_SIZE, AVATAR_SIZE))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+async def set_avatar(session: AsyncSession, username: str, data: bytes) -> str:
+    """Guarda la foto de perfil de un usuario. Devuelve el nombre del archivo."""
+    import uuid
+
+    user = await session.scalar(select(User).where(User.username == username))
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    jpeg = _square_jpeg(data)
+    name = f"avatars/{user.id}-{uuid.uuid4().hex[:10]}.jpg"  # nombre nuevo: evita la caché
+    (avatar_dir().parent / name).write_bytes(jpeg)
+    await _remove_avatar_file(user.avatar)
+    user.avatar = name
+    await session.commit()
+    return name
+
+
+async def remove_avatar(session: AsyncSession, username: str) -> None:
+    user = await session.scalar(select(User).where(User.username == username))
+    if user is None:
+        return
+    await _remove_avatar_file(user.avatar)
+    user.avatar = None
+    await session.commit()
+
+
+async def _remove_avatar_file(name: str | None) -> None:
+    if name and name.startswith("avatars/") and ".." not in name:
+        path = avatar_dir().parent / name
+        path.unlink(missing_ok=True)
