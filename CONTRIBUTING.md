@@ -27,7 +27,12 @@ git commit -m "Añade filtro por fechas al histórico"
 
 - Un commit = un cambio con sentido.
 - Los mensajes van en español y en imperativo: "Añade…", "Corrige…", "Mejora…".
-- **No subas** `agronova.db`, `.venv` ni `.web`: ya están en `.gitignore`.
+- **No subas** `.venv`, `.web` ni `logs/`: ya están en `.gitignore`.
+- `agronova.db` **sí está en el repositorio**, con los datos de ejemplo. Al usar la web cambia sola
+  (llegan lecturas del simulador, se marcan alertas...). **No hagas commit de esos cambios**:
+  antes de `git add`, descártalos con `git restore agronova.db`. Si quieres subir unos datos de
+  ejemplo nuevos, genera la base de datos limpia con `python scripts/init_db.py --reset` y súbela en
+  un commit aparte.
 
 ## 4. Sube tu rama y abre un Pull Request
 

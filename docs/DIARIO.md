@@ -105,3 +105,12 @@ Añadid una entrada cada vez que terminéis algo importante.
   - Buscador y filtro por rol.
   - Una tarjeta por persona, con su color de rol y un menú «⋯» con las acciones.
 - En el móvil, la barra superior solo muestra el emblema del logo para que quepan todos los botones.
+
+## 03/12/2026 · Usuarios y Ajustes más sencillos, y arranque con un clic (rama `feature/usuarios-sencillo`)
+
+- Usuarios y Ajustes estaban demasiado recargados. Los dejamos en un término medio: una tabla clara de
+  usuarios con botones de icono, y Ajustes en bloques (perfil con foto, datos, contraseña y sesión).
+- Nuevo **`iniciar.bat`** / **`iniciar.sh`** / **`iniciar.py`**: con un doble clic se crea el entorno,
+  se prepara la base de datos y arrancan la web y el simulador. Ctrl+C lo para todo.
+- Subimos **`agronova.db`** con los datos de ejemplo para que la web funcione nada más clonar el
+  repositorio. Los cambios que hace la app al usarla no se suben (ver `CONTRIBUTING.md`).
