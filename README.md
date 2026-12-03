@@ -12,10 +12,6 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 últimas horas y recibe una alerta cuando un valor se sale del rango configurado.
 
 <p align="center">
-  <img src="docs/img/panel.jpg" alt="Panel de Agronova en ordenador" width="70%">
-  <img src="docs/img/panel-movil.jpg" alt="Panel de Agronova en móvil" width="22%">
-</p>
-<p align="center">
   <img src="docs/img/usuarios.jpg" alt="Gestor de usuarios" width="70%">
 </p>
 <p align="center">
