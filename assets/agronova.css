@@ -1,0 +1,125 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Agronova - estilos globales: dashboard profesional claro.
+
+   Un color fuerte para cada tipo de sensor, así se reconoce de un vistazo
+   en tarjetas, gráficas y alertas:
+     temperatura  naranja   |  humedad ambiente  azul
+     humedad suelo verde    |  luz               ámbar
+*/
+
+:root {
+  --nv-fondo: #f5f7fa;
+  --nv-tarjeta: #ffffff;
+  --nv-borde: #e4e8ee;
+  --nv-texto: #0f172a;
+  --nv-gris: #64748b;
+  --nv-gris-claro: #94a3b8;
+
+  /* Colores del logo de Agronova */
+  --nv-marca: #1f8a3c;        /* verde hoja: marca y acciones */
+  --nv-marca-oscura: #0d4a2b; /* verde oscuro del texto del logo */
+  --nv-marca-suave: #e9f6ec;
+  --nv-naranja: #f08a12;      /* naranja del logo */
+
+  --nv-temp: #f97316;
+  --nv-temp-suave: #fff7ed;
+  --nv-aire: #3b82f6;
+  --nv-aire-suave: #eff6ff;
+  --nv-suelo: #10b981;
+  --nv-suelo-suave: #ecfdf5;
+  --nv-luz: #f59e0b;
+  --nv-luz-suave: #fffbeb;
+
+  --nv-peligro: #e11d48;      /* valor demasiado alto */
+  --nv-peligro-suave: #fff1f2;
+  --nv-frio: #2563eb;         /* valor demasiado bajo */
+  --nv-frio-suave: #eff6ff;
+  --nv-ok: #059669;
+  --nv-ok-suave: #ecfdf5;
+
+  --nv-sombra: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.05);
+  --nv-sombra-fuerte: 0 10px 30px rgba(15, 23, 42, 0.10);
+}
+
+.radix-themes {
+  --default-font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  --heading-font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+body {
+  background: var(--nv-fondo);
+  color: var(--nv-texto);
+}
+
+.nv-cifra {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.nv-tarjeta {
+  background: var(--nv-tarjeta);
+  border: 1px solid var(--nv-borde);
+  border-radius: 16px;
+  box-shadow: var(--nv-sombra);
+}
+
+.nv-pulsable {
+  cursor: pointer;
+  transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+.nv-pulsable:hover {
+  box-shadow: var(--nv-sombra-fuerte);
+  transform: translateY(-2px);
+}
+.nv-pulsable:focus-visible {
+  outline: 3px solid var(--nv-marca);
+  outline-offset: 2px;
+}
+
+/* Barra lateral */
+.nv-lateral-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--nv-gris);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.nv-lateral-item:hover { background: #eef2f6; color: var(--nv-texto); }
+.nv-lateral-item[data-activo="true"] { background: var(--nv-marca-suave); color: var(--nv-marca-oscura); }
+.nv-lateral-item[data-activo="true"] svg { color: var(--nv-marca); }
+
+/* Punto "en directo" */
+.nv-latido {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--nv-ok);
+  animation: nv-latido 2s infinite;
+}
+@keyframes nv-latido {
+  0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.45); }
+  70% { box-shadow: 0 0 0 8px rgba(5, 150, 105, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+}
+
+/* Cabecera de bienvenida del login */
+.nv-portada {
+  background:
+    radial-gradient(900px 500px at 0% 0%, rgba(126, 200, 40, 0.30), transparent 60%),
+    radial-gradient(700px 420px at 100% 100%, rgba(245, 158, 11, 0.35), transparent 60%),
+    linear-gradient(160deg, #0d4a2b 0%, #12603a 50%, #0b3a22 100%);
+  color: #f8fafc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-latido { animation: none; }
+  .nv-pulsable, .nv-lateral-item { transition: none; }
+  .nv-pulsable:hover { transform: none; }
+}
