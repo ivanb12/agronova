@@ -28,9 +28,9 @@ import clima  # noqa: E402
 from agronova.auth import hash_password  # noqa: E402
 from agronova.db import sync_engine, upgrade_schema  # noqa: E402
 from agronova.geo import area_ha  # noqa: E402
-from agronova.models import Alert, Base, Parcel, Sensor, SensorData, User  # noqa: E402
+from agronova.models import Alert, Base, Crop, Parcel, Planting, Sensor, SensorData, User  # noqa: E402
 from agronova.services import check_thresholds, utcnow  # noqa: E402
-from sensores import INCIDENCIAS, PARCELAS, SENSORES, USUARIOS, con_ruido  # noqa: E402
+from sensores import INCIDENCIAS, PARCELAS, PLANTACIONES, SENSORES, USUARIOS, con_ruido  # noqa: E402
 
 DIAS_HISTORICO = 7
 INTERVALO_MIN = 15
@@ -133,6 +133,18 @@ def main(reset: bool = False) -> None:
             datos["geometry"] = json.dumps(p["geometry"])
             datos["area_ha"] = area_ha(p["geometry"])
             session.add(Parcel(**datos))
+
+        # Lo plantado en cada campo (los cultivos vienen del catálogo)
+        hoy = utcnow().date()
+        for campo, cultivo, dias, variedad in PLANTACIONES:
+            crop = session.query(Crop).filter_by(name=cultivo).one()
+            session.add(Planting(parcel_id=campo, crop_id=crop.id, variety=variedad,
+                                 planted_on=hoy - timedelta(days=dias)))
+        session.flush()
+        for parcela in session.query(Parcel):  # texto "cultivo" = lo que hay plantado
+            nombres = [c.name for c in session.query(Crop).join(Planting, Planting.crop_id == Crop.id)
+                       .filter(Planting.parcel_id == parcela.id).order_by(Planting.planted_on)]
+            parcela.crop = ", ".join(nombres) or parcela.crop
 
         sensores = []
         for sid, parcela, tipo, unidad, desc, low, high in SENSORES:

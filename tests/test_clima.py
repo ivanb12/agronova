@@ -77,3 +77,14 @@ def test_mismo_momento_mismos_datos():
 def test_zona_por_coordenadas():
     assert clima.zona_por_coordenadas(36.70, -3.44) == "costa"   # Carchuna
     assert clima.zona_por_coordenadas(37.20, -3.77) == "vega"    # Chauchina
+
+
+def test_tipo_de_campo_cambia_los_datos():
+    m = datetime(2026, 12, 1, 12)  # mediodía de invierno
+    invernadero = clima.lecturas("vega", m, "invernadero")
+    aire = clima.lecturas("vega", m, "aire_libre_regadio")
+    secano = clima.lecturas("vega", m, "aire_libre_secano")
+    malla = clima.lecturas("vega", m, "malla")
+    assert invernadero["temperatura"] > aire["temperatura"]       # el plástico calienta
+    assert aire["luminosidad"] > malla["luminosidad"]              # la malla da sombra
+    assert secano["humedad_suelo"] < aire["humedad_suelo"]         # sin riego, más seco
