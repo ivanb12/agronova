@@ -37,8 +37,51 @@
   --nv-ok: #059669;
   --nv-ok-suave: #ecfdf5;
 
+  --nv-neutro: #f1f5f9;       /* fondo de etiquetas neutras */
+  --nv-pista: #eef2f6;        /* barras de rango, hover */
+  --nv-rejilla: #e9edf2;      /* líneas de las gráficas */
+  --nv-eje: #94a3b8;          /* ejes de las gráficas */
+
   --nv-sombra: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.05);
   --nv-sombra-fuerte: 0 10px 30px rgba(15, 23, 42, 0.10);
+}
+
+/* Modo oscuro: mismos nombres, colores adaptados a fondo oscuro */
+.dark, .dark-theme {
+  --nv-fondo: #0b1220;
+  --nv-tarjeta: #111a2b;
+  --nv-borde: #223049;
+  --nv-texto: #e6eaf0;
+  --nv-gris: #9aa6b8;
+  --nv-gris-claro: #6f7c90;
+
+  --nv-marca: #3fbf68;
+  --nv-marca-oscura: #8fe3aa;
+  --nv-marca-suave: #13301f;
+
+  --nv-temp: #fb923c;
+  --nv-temp-suave: #3a2414;
+  --nv-aire: #60a5fa;
+  --nv-aire-suave: #142a4b;
+  --nv-suelo: #34d399;
+  --nv-suelo-suave: #0f3328;
+  --nv-luz: #fbbf24;
+  --nv-luz-suave: #3a2d0e;
+
+  --nv-peligro: #fb7185;
+  --nv-peligro-suave: #3b1621;
+  --nv-frio: #60a5fa;
+  --nv-frio-suave: #142a4b;
+  --nv-ok: #34d399;
+  --nv-ok-suave: #0f3328;
+
+  --nv-neutro: #1a2436;
+  --nv-pista: #1c2740;
+  --nv-rejilla: #1f2b42;
+  --nv-eje: #6f7c90;
+
+  --nv-sombra: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --nv-sombra-fuerte: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
 .radix-themes {
@@ -93,7 +136,7 @@ body {
   text-decoration: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.nv-lateral-item:hover { background: #eef2f6; color: var(--nv-texto); }
+.nv-lateral-item:hover { background: var(--nv-pista); color: var(--nv-texto); }
 .nv-lateral-item[data-activo="true"] { background: var(--nv-marca-suave); color: var(--nv-marca-oscura); }
 .nv-lateral-item[data-activo="true"] svg { color: var(--nv-marca); }
 

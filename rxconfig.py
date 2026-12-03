@@ -13,6 +13,6 @@ config = rx.Config(
     async_db_url="sqlite+aiosqlite:///agronova.db",
     plugins=[
         rx.plugins.SitemapPlugin(),
-        rx.plugins.RadixThemesPlugin(theme=rx.theme(accent_color="green", gray_color="slate", radius="large", appearance="light")),
+        rx.plugins.RadixThemesPlugin(theme=rx.theme(accent_color="green", gray_color="slate", radius="large", appearance="inherit")),
     ],
 )
