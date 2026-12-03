@@ -4,6 +4,7 @@
 
 import reflex as rx
 
+from ..components.avatar import avatar
 from ..state import SettingsState
 
 
@@ -30,6 +31,47 @@ def ajustes_content() -> rx.Component:
         rx.box(
             rx.text("Tu cuenta", size="2", weight="medium", style={"color": "var(--nv-gris)"}),
             rx.heading("Ajustes", size="8", weight="bold", style={"letter-spacing": "-0.035em"}),
+        ),
+        section(
+            "Foto de perfil",
+            "Aparece en el menú y en la lista de usuarios. JPG, PNG o WebP de hasta 5 MB; "
+            "se recorta en cuadrado automáticamente.",
+            rx.hstack(
+                avatar(SettingsState.avatar, SettingsState.initials, size="88px", font_size="28px"),
+                rx.vstack(
+                    rx.upload.root(
+                        rx.button(
+                            rx.cond(SettingsState.uploading, rx.spinner(size="2"),
+                                    rx.icon("camera", size=16)),
+                            rx.cond(SettingsState.avatar != "", "Cambiar foto", "Subir foto"),
+                            type="button",
+                        ),
+                        id="avatar",
+                        accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"],
+                                "image/webp": [".webp"]},
+                        max_files=1,
+                        multiple=False,
+                        on_drop=SettingsState.upload_avatar(rx.upload_files(upload_id="avatar")),
+                        border="none",
+                        padding="0",
+                    ),
+                    rx.cond(
+                        SettingsState.avatar != "",
+                        rx.button(rx.icon("trash-2", size=15), "Quitar foto", variant="soft",
+                                  color_scheme="red", on_click=SettingsState.remove_avatar),
+                    ),
+                    rx.text("También puedes arrastrar la foto encima del botón.", size="1",
+                            style={"color": "var(--nv-gris)"}),
+                    rx.cond(SettingsState.avatar_error != "",
+                            rx.callout(SettingsState.avatar_error, icon="circle-alert",
+                                       color_scheme="red", size="1")),
+                    spacing="2",
+                    align="start",
+                ),
+                spacing="5",
+                align="center",
+                wrap="wrap",
+            ),
         ),
         section(
             "Perfil",

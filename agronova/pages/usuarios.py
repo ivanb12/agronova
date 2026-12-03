@@ -4,6 +4,7 @@
 
 import reflex as rx
 
+from ..components.avatar import avatar as user_avatar
 from ..state import UsersState
 
 ROLE_COLORS = {"admin": "violet", "tecnico": "blue", "agricultor": "green"}
@@ -19,23 +20,15 @@ def role_badge(role, label) -> rx.Component:
     )
 
 
-def avatar(initials, role) -> rx.Component:
-    return rx.center(
-        rx.text(initials, size="2", weight="bold"),
-        width="38px",
-        height="38px",
-        border_radius="50%",
-        flex_shrink="0",
-        background=rx.match(role, ("admin", "#ede9fe"), ("tecnico", "#dbeafe"), "#dcfce7"),
-        color=rx.match(role, ("admin", "#6d28d9"), ("tecnico", "#1d4ed8"), "#15803d"),
-    )
-
-
 def user_row(u: dict) -> rx.Component:
     return rx.table.row(
         rx.table.row_header_cell(
             rx.hstack(
-                avatar(u["initials"], u["role"]),
+                user_avatar(
+                    u["avatar"], u["initials"], size="40px",
+                    background=rx.match(u["role"], ("admin", "#ede9fe"), ("tecnico", "#dbeafe"), "#dcfce7"),
+                    color=rx.match(u["role"], ("admin", "#6d28d9"), ("tecnico", "#1d4ed8"), "#15803d"),
+                ),
                 rx.box(
                     rx.hstack(
                         rx.text(rx.cond(u["full_name"] != "", u["full_name"], u["username"]),

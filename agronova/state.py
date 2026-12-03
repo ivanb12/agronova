@@ -117,6 +117,7 @@ class AuthState(rx.State):
     username: str = ""
     role: str = ""
     full_name: str = ""
+    avatar: str = ""  # archivo de la foto de perfil ("" = sin foto)
     login_error: str = ""
 
     @rx.var
@@ -137,6 +138,11 @@ class AuthState(rx.State):
         return self.full_name or self.username
 
     @rx.var
+    def initials(self) -> str:
+        parts = (self.full_name or self.username).split()
+        return "".join(p[0] for p in parts[:2]).upper() if len(parts) > 1 else (self.username[:2].upper())
+
+    @rx.var
     def role_label(self) -> str:
         return auth.ROLE_LABELS.get(self.role, self.role)
 
@@ -153,6 +159,7 @@ class AuthState(rx.State):
         self.username = user.username
         self.role = user.role
         self.full_name = user.full_name or ""
+        self.avatar = user.avatar or ""
         self.login_error = ""
         return rx.redirect("/")
 
@@ -161,6 +168,7 @@ class AuthState(rx.State):
         self.username = ""
         self.role = ""
         self.full_name = ""
+        self.avatar = ""
         return rx.redirect("/login")
 
     @rx.event
@@ -716,6 +724,7 @@ class UsersState(AuthState):
                 "username": u.username,
                 "full_name": u.full_name or "",
                 "initials": (u.full_name or u.username)[:2].upper(),
+                "avatar": u.avatar or "",
                 "role": u.role,
                 "role_label": auth.ROLE_LABELS.get(u.role, u.role),
                 "is_me": "1" if u.username == self.username else "",
@@ -840,6 +849,35 @@ class SettingsState(AuthState):
 
     profile_message: str = ""
     password_error: str = ""
+    avatar_error: str = ""
+    uploading: bool = False
+
+    @rx.event
+    async def upload_avatar(self, files: list[rx.UploadFile]):
+        """Recibe la foto elegida, la valida, la recorta y la guarda."""
+        if not self.logged_in or not files:
+            return
+        self.uploading, self.avatar_error = True, ""
+        yield
+        try:
+            data = await files[0].read()
+            async with Session() as session:
+                self.avatar = await services.set_avatar(session, self.username, data)
+        except ValueError as e:
+            self.avatar_error = str(e)
+            self.uploading = False
+            return
+        self.uploading = False
+        yield rx.toast.success("Foto de perfil actualizada")
+
+    @rx.event
+    async def remove_avatar(self):
+        if not self.logged_in:
+            return
+        async with Session() as session:
+            await services.remove_avatar(session, self.username)
+        self.avatar = ""
+        return rx.toast.success("Foto de perfil quitada")
 
     @rx.var
     def role_description(self) -> str:
