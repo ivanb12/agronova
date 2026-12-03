@@ -50,23 +50,26 @@ def search_bar() -> rx.Component:
             width="100%",
             radius="full",
         ),
-        rx.box(
-            rx.hstack(
-                rx.foreach(
-                    CropsState.categories,
-                    lambda c: rx.button(
-                        c, size="1", radius="full",
-                        variant=rx.cond(CropsState.category == c, "solid", "soft"),
-                        color_scheme=rx.cond(CropsState.category == c, "green", "gray"),
-                        on_click=CropsState.set_category(c),
-                        flex_shrink="0",
-                    ),
-                ),
-                spacing="2",
-                padding_bottom="4px",
+        # Categorías en varias líneas (sin barra de desplazamiento)
+        rx.flex(
+            rx.button(
+                "Todas", size="1", radius="full",
+                variant=rx.cond(CropsState.category == "", "solid", "soft"),
+                color_scheme=rx.cond(CropsState.category == "", "green", "gray"),
+                on_click=CropsState.set_category(""),
             ),
+            rx.foreach(
+                CropsState.categories,
+                lambda c: rx.button(
+                    c, size="1", radius="full",
+                    variant=rx.cond(CropsState.category == c, "solid", "soft"),
+                    color_scheme=rx.cond(CropsState.category == c, "green", "gray"),
+                    on_click=CropsState.set_category(c),
+                ),
+            ),
+            wrap="wrap",
+            gap="2",
             width="100%",
-            overflow_x="auto",
         ),
         spacing="3",
         width="100%",
