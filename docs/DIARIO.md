@@ -43,3 +43,20 @@ Añadid una entrada cada vez que terminéis algo importante.
 - **Problema:** al editar contornos, uno de los campos no mostraba sus vértices. Guardábamos el color en
   `layer.feature` y Geoman lo usa para convertir la capa a GeoJSON. **Solución:** guardar el color en
   otra propiedad.
+
+## 01/12/2026 · Datos de sensores creíbles y sin internet (rama `feature/clima-simulado`)
+
+- **Problema:** los datos inventados no tenían sentido. Salían 40 °C en Motril en diciembre.
+- Probamos APIs del tiempo (Open-Meteo, RIA y AEMET), pero **decidimos no depender de internet**.
+  Además, esas APIs dan el tiempo de fuera, y nuestros sensores están **dentro del invernadero**.
+- Hicimos un modelo de clima propio (`scripts/clima.py`):
+  - Costa Tropical frente a Vega de Granada.
+  - Efecto del plástico: más calor de día, ventilación, calor guardado de noche y antiheladas en
+    la Vega.
+  - Riego por goteo.
+- Los campos de ejemplo pasan a ser dos invernaderos: **Carchuna** (Motril), con tomate cherry, y
+  **Chauchina**, con lechuga. Umbrales adaptados a cada cultivo.
+- El histórico es ahora de 7 días y la gráfica tiene la opción «7 d».
+- Las alertas ya no se repiten: una por episodio. En una semana sale 1 alerta, una noche fría en
+  Carchuna, en vez de cientos.
+- 11 pruebas nuevas de realismo del clima.

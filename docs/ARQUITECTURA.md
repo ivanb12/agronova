@@ -65,6 +65,31 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - **Rendimiento**: el mapa solo vuelve a dibujar los campos cuando cambian de verdad (compara el JSON),
   para no interrumpir al usuario mientras edita.
 
+## Datos de demostración (modelo de clima propio)
+
+- **Requisito:** los datos de los sensores salen de nuestra propia base de datos SQLite y no
+  dependen de ninguna API externa. La app funciona sin internet, también el día de la final.
+- Probamos APIs meteorológicas (Open-Meteo, RIA de la Junta y AEMET), pero las descartamos: no
+  queremos depender de internet, y además dan el tiempo **al aire libre**. Nuestros sensores están
+  **dentro del invernadero**.
+- `scripts/clima.py` modela tres cosas:
+  1. El exterior por zona (costa o Vega), con temperaturas medias mensuales aproximadas y un
+     tiempo distinto cada día, que sale de una semilla fija por fecha.
+  2. El efecto del invernadero: luz que deja pasar el plástico, calentamiento solar con
+     ventilación por encima de 25 °C, calor retenido de noche, calefacción antiheladas en la Vega
+     y humedad por la transpiración del cultivo.
+  3. El riego por goteo.
+- El **mismo instante da siempre el mismo valor** (es determinista), así que el histórico de
+  `init_db.py` y el simulador en directo encajan sin saltos. El error de medida se añade aparte
+  (`sensores.con_ruido`).
+- El simulador envía los datos por `POST /api/sensors/{id}/data`, igual que un sensor real.
+  Cambiarlo por sensores físicos no obligaría a tocar nada de la app.
+- **Alertas por episodio, con histéresis**: no se crea otra alerta si ya hay una pendiente. En el
+  histórico, un episodio termina tras 1 hora seguida de valores normales.
+- `tests/test_clima.py` comprueba que los datos son creíbles: en diciembre Motril no hiela, la
+  Vega es más fría en invierno y más calurosa en verano, dentro hace más calor que fuera, el riego
+  sube la humedad del suelo, etc.
+
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.

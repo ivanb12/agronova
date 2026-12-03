@@ -187,3 +187,12 @@ def test_usuario_admin(client):
     headers = {"Authorization": f"Bearer {r.json()['token']}"}
     body = {"threshold_low": 5, "threshold_high": 35}
     assert client.put("/api/sensors/t001/thresholds", json=body, headers=headers).status_code == 200
+
+
+def test_no_repite_alertas_pendientes(client):
+    """Varias lecturas fuera de rango seguidas = una sola alerta pendiente."""
+    for minuto in range(3):
+        client.post("/api/sensors/hs002/data",
+                    json={"value": 99, "timestamp": f"2030-02-01T10:0{minuto}:00Z"})
+    alertas = client.get("/api/dashboard?parcel_id=2").json()["alerts"]
+    assert len([a for a in alertas if a["sensor_id"] == "hs002" and a["type"] == "HIGH"]) == 1

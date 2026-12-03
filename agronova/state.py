@@ -21,7 +21,7 @@ TYPE_LABELS = {
     "luminosidad": "Luminosidad",
 }
 
-RANGES = {"6 h": 6, "24 h": 24, "48 h": 48}
+RANGES = {"6 h": 6, "24 h": 24, "48 h": 48, "7 d": 168}
 
 
 @dataclasses.dataclass

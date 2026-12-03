@@ -57,7 +57,11 @@ async def save_reading(
     timestamp: datetime | None = None,
     raw: dict | None = None,
 ) -> tuple[SensorData, Alert | None]:
-    """Guarda una lectura y, si procede, crea su alerta."""
+    """Guarda una lectura y, si se sale de los umbrales, devuelve su alerta.
+
+    Si el sensor ya tiene una alerta pendiente (sin revisar) del mismo tipo, no se
+    crea otra: así una helada de toda la noche es UNA alerta, no una cada 15 minutos.
+    """
     ts = to_utc_naive(timestamp) if timestamp else utcnow()
     reading = SensorData(
         sensor_id=sensor.id,
@@ -71,8 +75,16 @@ async def save_reading(
     result = check_thresholds(sensor, value)
     if result:
         alert_type, message = result
-        alert = Alert(sensor_id=sensor.id, timestamp=ts, type=alert_type, message=message)
-        session.add(alert)
+        alert = await session.scalar(
+            select(Alert).where(
+                Alert.sensor_id == sensor.id,
+                Alert.type == alert_type,
+                Alert.acknowledged.is_(False),
+            )
+        )
+        if alert is None:
+            alert = Alert(sensor_id=sensor.id, timestamp=ts, type=alert_type, message=message)
+            session.add(alert)
 
     await session.commit()
     return reading, alert
