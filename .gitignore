@@ -23,3 +23,6 @@ Thumbs.db
 
 # Fotos de perfil subidas por los usuarios
 uploaded_files/
+
+# Registros del script de arranque
+logs/
