@@ -199,3 +199,16 @@ Añadid una entrada cada vez que terminéis algo importante.
 - **Problema:** los mensajes guardados usan punto decimal («49.2 %»). **Solución:** el panel separa
   el mensaje en sus partes y las escribe con coma, sin tocar lo que ya hay en la base de datos.
 - 5 pruebas nuevas (75 en total). Capturas de la presentación actualizadas (diapositivas 1, 6 y 10).
+
+## 04/12/2026 · Histórico entre fechas y descarga en CSV (rama `feature/historico-fechas`)
+
+- Era lo único de las sugerencias de las bases que no se podía hacer desde la web: la API ya
+  aceptaba `?from=&to=`, pero el panel solo tenía 6 h, 24 h, 48 h y 7 días.
+- Nueva opción **«Fechas»** en la gráfica, con «Desde» y «Hasta». Si están al revés, avisa.
+- Botón **CSV**: descarga las lecturas de todos los sensores del campo en el periodo que se ve.
+  También en la API: `GET /api/parcels/{id}/data.csv?from=&to=`.
+- **Problema:** el periodo de un día incluía la lectura de las 00:00 del día siguiente. **Solución:**
+  el periodo acaba a las 23:59:59.
+- **Problema:** en el móvil no cabían los cinco botones del periodo. **Solución:** en pantallas
+  pequeñas van en su propia fila y en tamaño pequeño.
+- 7 pruebas nuevas (82 en total).

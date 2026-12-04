@@ -36,6 +36,8 @@ TYPE_ORDER = ["temperatura", "humedad_ambiental", "humedad_suelo", "luminosidad"
 MASCULINE = {"co2", "mojado_hoja", "viento"}
 
 RANGES = {"6 h": 6, "24 h": 24, "48 h": 48, "7 d": 168}
+# Opción del selector para elegir el periodo con dos fechas
+CUSTOM_RANGE = "Fechas"
 
 
 # Escala de la barra de cada tipo de sensor (mínimo, máximo que se dibuja)
@@ -182,6 +184,25 @@ def _ago(moment: datetime, now: datetime) -> str:
     return "ayer" if dias == 1 else f"hace {dias} días"
 
 
+def custom_period(date_from: str, date_to: str, now: datetime) -> tuple[datetime, datetime] | str:
+    """Fechas 'AAAA-MM-DD' (hora peninsular) -> (inicio, fin) en UTC, o el error a mostrar.
+
+    Va del principio del primer día (00:00) al final del último (23:59:59), sin pasar de ahora.
+    """
+    try:
+        desde = datetime.strptime(date_from, "%Y-%m-%d")
+        hasta = datetime.strptime(date_to, "%Y-%m-%d")
+    except ValueError:
+        return "Elige las dos fechas."
+    if desde > hasta:
+        return "La fecha «desde» es posterior a «hasta»."
+    inicio = desde - services.HORA_LOCAL
+    fin = min(hasta + timedelta(days=1, seconds=-1) - services.HORA_LOCAL, now)
+    if fin <= inicio:
+        return "Ese periodo todavía no ha empezado."
+    return inicio, fin
+
+
 def _fmt(value: float | None) -> str:
     if value is None:
         return "—"
@@ -268,6 +289,10 @@ class DashboardState(AuthState):
     alert_history: list[AlertItem] = []  # ya revisadas (las últimas)
     selected_sensor: str = ""
     range_label: str = "24 h"
+    # Periodo a medida (opción «Fechas»), como 'AAAA-MM-DD' (lo que da un <input type="date">)
+    date_from: str = ""
+    date_to: str = ""
+    date_error: str = ""
     chart_data: list[dict[str, float | str]] = []
     last_update: str = ""
     # Lo plantado en el campo seleccionado
@@ -427,8 +452,35 @@ class DashboardState(AuthState):
 
     @rx.var
     def range_title(self) -> str:
-        return {"6 h": "últimas 6 horas", "24 h": "últimas 24 horas",
-                "48 h": "últimas 48 horas", "7 d": "últimos 7 días"}.get(self.range_label, "")
+        if self.range_label == CUSTOM_RANGE:
+            if not (self.date_from and self.date_to):
+                return "entre dos fechas"
+            desde, hasta = (datetime.strptime(d, "%Y-%m-%d").strftime("%d/%m/%Y")
+                            for d in (self.date_from, self.date_to))
+            return f"del {desde} al {hasta}" if desde != hasta else f"del {desde}"
+        return {"6 h": "en las últimas 6 horas", "24 h": "en las últimas 24 horas",
+                "48 h": "en las últimas 48 horas", "7 d": "en los últimos 7 días"}.get(self.range_label, "")
+
+    @rx.var
+    def custom_range(self) -> bool:
+        return self.range_label == CUSTOM_RANGE
+
+    @rx.var
+    def today(self) -> str:
+        """Hoy (hora peninsular), para no dejar elegir fechas futuras."""
+        return (services.utcnow() + services.HORA_LOCAL).strftime("%Y-%m-%d")
+
+    def _period(self) -> tuple[datetime, datetime] | None:
+        """Inicio y fin (UTC) del periodo elegido. None si las fechas no valen."""
+        now = services.utcnow()
+        if self.range_label != CUSTOM_RANGE:
+            return now - timedelta(hours=RANGES.get(self.range_label, 24)), now
+        periodo = custom_period(self.date_from, self.date_to, now)
+        if isinstance(periodo, str):
+            self.date_error = periodo
+            return None
+        self.date_error = ""
+        return periodo
 
     @rx.event
     async def load(self):
@@ -575,16 +627,22 @@ class DashboardState(AuthState):
         if not self.selected_sensor:
             self.chart_data = []
             return
-        hours = RANGES.get(self.range_label, 24)
+        periodo = self._period()
+        if periodo is None:
+            self.chart_data = []
+            return
+        inicio, fin = periodo
+        segundos = max(1, int((fin - inicio).total_seconds()))
         async with Session() as session:
             # Unos 300 puntos sea cual sea el periodo (6 h: cada 72 s; 7 días: cada 35 min)
             rows = await services.series(
                 session,
                 self.selected_sensor,
-                services.utcnow() - timedelta(hours=hours),
-                bucket_seconds=max(60, hours * 3600 // 300),
+                inicio,
+                bucket_seconds=max(60, segundos // 300),
+                date_to=fin,
             )
-        fmt = "%d/%m %H:%M" if hours > 24 else "%H:%M"
+        fmt = "%d/%m %H:%M" if segundos > 24 * 3600 else "%H:%M"
         self.chart_data = [
             {"hora": (r.timestamp + timedelta(hours=1)).strftime(fmt), "valor": round(r.value, 2)}
             for r in rows
@@ -682,7 +740,41 @@ class DashboardState(AuthState):
     @rx.event
     async def set_range(self, value: str | list[str]):
         self.range_label = value if isinstance(value, str) else value[0]
+        if self.range_label == CUSTOM_RANGE and not (self.date_from and self.date_to):
+            # Para empezar, la última semana
+            hoy = (services.utcnow() + services.HORA_LOCAL).date()
+            self.date_from = (hoy - timedelta(days=7)).isoformat()
+            self.date_to = hoy.isoformat()
         await self._load_chart()
+
+    @rx.event
+    async def set_date_from(self, value: str):
+        self.date_from = value
+        await self._load_chart()
+
+    @rx.event
+    async def set_date_to(self, value: str):
+        self.date_to = value
+        await self._load_chart()
+
+    @rx.event
+    async def download_csv(self):
+        """Descarga las lecturas de todos los sensores del campo en el periodo que se ve."""
+        if not self.logged_in:
+            return
+        periodo = self._period()
+        if periodo is None:
+            return rx.toast.error(self.date_error)
+        inicio, fin = periodo
+        async with Session() as session:
+            texto, filas = await services.readings_csv(session, int(self.parcel_id), inicio, fin)
+        if not filas:
+            return rx.toast.info("No hay lecturas en ese periodo.")
+        nombre = re.sub(r"[^a-z0-9]+", "-", self.parcel_name.lower()).strip("-") or "campo"
+        desde = (inicio + services.HORA_LOCAL).strftime("%Y%m%d")
+        hasta = (fin + services.HORA_LOCAL).strftime("%Y%m%d")
+        return rx.download(data=texto, filename=f"agronova-{nombre}-{desde}-{hasta}.csv",
+                           mime_type="text/csv;charset=utf-8")
 
     @rx.event
     async def ack(self, alert_id: int):

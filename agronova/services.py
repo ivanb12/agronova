@@ -8,6 +8,8 @@ la API (api.py) y las páginas (state.py) no repitan código.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -130,7 +132,11 @@ class Punto(NamedTuple):
 
 
 async def series(
-    session: AsyncSession, sensor_id: str, date_from: datetime, bucket_seconds: int = 900
+    session: AsyncSession,
+    sensor_id: str,
+    date_from: datetime,
+    bucket_seconds: int = 900,
+    date_to: datetime | None = None,
 ) -> list[Punto]:
     """Lecturas desde `date_from` agrupadas en tramos (por defecto de 15 min), con su media.
 
@@ -145,7 +151,52 @@ async def series(
         .group_by(tramo)
         .order_by(tramo)
     )
+    if date_to:
+        query = query.where(SensorData.timestamp <= to_utc_naive(date_to))
     return [Punto(ts, float(v)) for ts, v in (await session.execute(query)).all()]
+
+
+# Hora peninsular aproximada (la misma que usa el panel)
+HORA_LOCAL = timedelta(hours=1)
+CSV_MAX_FILAS = 100_000
+
+
+async def readings_csv(
+    session: AsyncSession, parcel_id: int, date_from: datetime, date_to: datetime
+) -> tuple[str, int]:
+    """Lecturas de todos los sensores de un campo entre dos fechas, en CSV.
+
+    Va separado por punto y coma, con coma decimal y con BOM, que es como lo abre bien el Excel
+    en español. Devuelve el texto y cuántas lecturas lleva.
+    """
+    query = (
+        select(SensorData, Sensor)
+        .join(Sensor, Sensor.id == SensorData.sensor_id)
+        .where(
+            Sensor.parcel_id == parcel_id,
+            SensorData.timestamp >= to_utc_naive(date_from),
+            SensorData.timestamp <= to_utc_naive(date_to),
+        )
+        .order_by(SensorData.timestamp, Sensor.id)
+        .limit(CSV_MAX_FILAS)
+    )
+    salida = io.StringIO()
+    salida.write("\ufeff")  # BOM: así el Excel reconoce las tildes
+    w = csv.writer(salida, delimiter=";", lineterminator="\r\n")
+    w.writerow(["fecha_hora_utc", "fecha_hora_local", "sensor", "tipo", "descripcion", "valor", "unidad"])
+    filas = 0
+    for dato, sensor in (await session.execute(query)).all():
+        w.writerow([
+            iso(dato.timestamp),
+            (dato.timestamp + HORA_LOCAL).strftime("%d/%m/%Y %H:%M:%S"),
+            sensor.id,
+            sensor.type,
+            sensor.description or "",
+            f"{dato.value:.2f}".replace(".", ","),
+            sensor.unit,
+        ])
+        filas += 1
+    return salida.getvalue(), filas
 
 
 async def last_readings(session: AsyncSession, parcel_id: int | None = None) -> list[dict]:

@@ -14,9 +14,9 @@ Seguridad:
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from . import auth, services
@@ -249,6 +249,29 @@ async def get_sensor_data(
             )
             for r in rows
         ]
+
+
+@api.get("/api/parcels/{parcel_id}/data.csv")
+async def get_parcel_csv(
+    parcel_id: int,
+    date_from: datetime | None = Query(default=None, alias="from"),
+    date_to: datetime | None = Query(default=None, alias="to"),
+):
+    """Lecturas de todos los sensores de un campo en CSV (por defecto, los últimos 7 días).
+
+    Separado por punto y coma y con coma decimal, para abrirlo directamente en Excel o LibreOffice.
+    """
+    fin = services.to_utc_naive(date_to) if date_to else services.utcnow()
+    inicio = services.to_utc_naive(date_from) if date_from else fin - timedelta(days=7)
+    if inicio > fin:
+        raise HTTPException(422, "'from' es posterior a 'to'")
+    async with Session() as session:
+        if await session.get(Parcel, parcel_id) is None:
+            raise HTTPException(404, f"Campo {parcel_id} no existe")
+        texto, _ = await services.readings_csv(session, parcel_id, inicio, fin)
+    nombre = f"agronova-campo{parcel_id}-{inicio:%Y%m%d}-{fin:%Y%m%d}.csv"
+    return Response(texto.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 
 
 @api.get("/api/dashboard")

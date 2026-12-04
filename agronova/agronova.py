@@ -19,7 +19,7 @@ from .pages.ajustes import ajustes_content
 from .pages.cultivos import crop_create_dialog, crop_image, crop_picker_dialog, cultivos_content
 from .pages.mapa import field_type_icon, mapa_content
 from .pages.usuarios import usuarios_content
-from .state import (RANGES, AlertItem, AuthState, CropsState, DashboardState, MapState,
+from .state import (CUSTOM_RANGE, RANGES, AlertItem, AuthState, CropsState, DashboardState, MapState,
                     SensorCard, SettingsState, UsersState)
 
 SOLO_ESCRITORIO = ["none", "none", "none", "flex"]  # se ve a partir de 62em (~990 px)
@@ -641,23 +641,40 @@ def chart_card() -> rx.Component:
         rx.flex(
             rx.box(
                 rx.text(DashboardState.selected_label, size="4", weight="bold"),
-                rx.text("Evolución en las ", DashboardState.range_title,
+                rx.text("Evolución ", DashboardState.range_title,
                         rx.cond(DashboardState.has_thresholds,
                                 ". La franja verde marca los valores correctos.", "."),
                         size="2", style={"color": "var(--nv-gris)"}),
             ),
             rx.spacer(),
-            rx.segmented_control.root(
-                *[rx.segmented_control.item(r, value=r) for r in RANGES],
-                value=DashboardState.range_label,
-                on_change=DashboardState.set_range,
-                radius="full",
+            rx.hstack(
+                rx.segmented_control.root(
+                    *[rx.segmented_control.item(r, value=r) for r in [*RANGES, CUSTOM_RANGE]],
+                    value=DashboardState.range_label,
+                    on_change=DashboardState.set_range,
+                    radius="full",
+                    size=rx.breakpoints(initial="1", sm="2"),
+                    flex=rx.breakpoints(initial="1 1 100%", md="0 0 auto"),
+                    min_width="0",
+                ),
+                rx.tooltip(
+                    rx.button(rx.icon("download", size=15), "CSV", size="2", variant="soft",
+                              color_scheme="green", radius="full",
+                              on_click=DashboardState.download_csv,
+                              aria_label="Descargar las lecturas del periodo en CSV"),
+                    content="Descarga las lecturas de todos los sensores del campo en este periodo",
+                ),
+                spacing="2",
+                align="center",
+                wrap="wrap",
+                width=rx.breakpoints(initial="100%", md="auto"),
             ),
-            direction=rx.breakpoints(initial="column", xs="row"),
+            direction=rx.breakpoints(initial="column", md="row"),
             gap="3",
             width="100%",
-            align=rx.breakpoints(initial="start", xs="center"),
+            align=rx.breakpoints(initial="start", md="center"),
         ),
+        rx.cond(DashboardState.custom_range, date_range_picker()),
         rx.box(
             rx.recharts.area_chart(
                 rx.recharts.cartesian_grid(stroke_dasharray="4 4", vertical=False, stroke="var(--nv-rejilla)"),
@@ -689,6 +706,39 @@ def chart_card() -> rx.Component:
         spacing="4",
         padding=["16px", "22px"],
         class_name="nv-tarjeta",
+        width="100%",
+    )
+
+
+def date_field(label: str, value, on_change, min_value=None, max_value=None) -> rx.Component:
+    return rx.vstack(
+        rx.text(label, size="1", weight="bold", style={"color": "var(--nv-gris)"}),
+        rx.input(type="date", value=value, on_change=on_change, min=min_value, max=max_value,
+                 size="2", radius="large", width="100%"),
+        spacing="1",
+        flex="1 1 130px",
+        max_width="190px",
+    )
+
+
+def date_range_picker() -> rx.Component:
+    """Las dos fechas del periodo a medida («Fechas»)."""
+    return rx.flex(
+        date_field("Desde", DashboardState.date_from, DashboardState.set_date_from,
+                   max_value=DashboardState.date_to),
+        date_field("Hasta", DashboardState.date_to, DashboardState.set_date_to,
+                   min_value=DashboardState.date_from, max_value=DashboardState.today),
+        rx.cond(
+            DashboardState.date_error != "",
+            rx.hstack(rx.icon("circle-alert", size=15), rx.text(DashboardState.date_error, size="2"),
+                      align="center", spacing="1", style={"color": "var(--nv-peligro)"}),
+        ),
+        align="end",
+        wrap="wrap",
+        gap="3",
+        padding="12px 14px",
+        border_radius="12px",
+        background="var(--nv-fondo)",
         width="100%",
     )
 
