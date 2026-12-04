@@ -125,3 +125,16 @@ Añadid una entrada cada vez que terminéis algo importante.
 - API: alta, cambio de nombre y baja de sensores (solo técnico o administrador).
 - El simulador vuelve a pedir la lista de sensores cada minuto, así que los nuevos reciben datos sin
   reiniciarlo, con el clima que toca según el tipo de campo.
+
+## 04/12/2026 · Más cultivos y todas las fotos (rama `feature/mas-cultivos`)
+
+- **Problema:** 9 cultivos salían sin foto, solo con el emoji. Unos no tenían foto libre en su
+  artículo de Wikipedia; otros los habíamos descartado porque salía un mapa o la misma foto repetida.
+- El script de fotos ahora busca directamente en Wikimedia Commons cuando Wikipedia no tiene una foto
+  libre. Las que elegimos a mano quedan fijadas en `ARCHIVOS_ELEGIDOS`.
+- **79 cultivos más** (de 194 a 273). Hay más subtropicales de la costa (café, atemoya, babaco,
+  mangostán...), plantas de aquí como las collejas, las tagarninas, el esparto y el acebuche, flor
+  cortada (lisianthus, paniculata, alstroemeria), aromáticas y setas.
+- Revisamos todas las fotos nuevas a ojo y cambiamos las 10 que no valían.
+- Las categorías del catálogo estaban muy pegadas: ahora tienen más separación, y en el móvil son
+  algo más pequeñas para que no ocupen media pantalla.

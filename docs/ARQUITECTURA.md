@@ -108,7 +108,7 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 
 ## Cultivos y tipos de campo
 
-- `agronova/catalogo.py` contiene el catálogo: 194 cultivos (nombre, categoría, emoji y nombre
+- `agronova/catalogo.py` contiene el catálogo: 273 cultivos (nombre, categoría, emoji y nombre
   científico) y los 6 tipos de campo. `db.sync_catalog()` lo vuelca en la tabla `crops` al arrancar.
 - **Tablas**:
   - `crops`: los cultivos del catálogo y los creados por los usuarios (`custom`, `created_by`).
@@ -118,7 +118,9 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - **Fotos**: `scripts/descargar_imagenes_cultivos.py` las descargó una vez de Wikimedia Commons.
   - Solo acepta licencias libres y comprueba que el artículo trata de una planta.
   - Recorta las fotos a 400 × 300 px y escribe los créditos en `docs/CREDITOS_IMAGENES.md`.
-  - Las revisamos a mano y descartamos las malas (un mapa, fotos repetidas).
+  - Si ningún artículo de Wikipedia tiene una foto libre, busca directamente en Commons.
+  - Las revisamos a mano. Cuando la automática no vale (un mapa, fotos repetidas), elegimos otra
+    y la dejamos fijada en `ARCHIVOS_ELEGIDOS`, así sale la misma si se vuelve a ejecutar.
   - Si falta la foto, se muestra el emoji.
   - Las fotos de los cultivos creados por los usuarios se guardan en `uploaded_files/crops`.
 - El simulador lee el `field_type` de cada campo y `clima.lecturas()` cambia el modelo según el tipo:

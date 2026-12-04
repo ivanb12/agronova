@@ -53,22 +53,24 @@ def search_bar() -> rx.Component:
         # Categorías en varias líneas (sin barra de desplazamiento)
         rx.flex(
             rx.button(
-                "Todas", size="1", radius="full",
+                "Todas", size=rx.breakpoints(initial="1", sm="2"), radius="full",
                 variant=rx.cond(CropsState.category == "", "solid", "soft"),
                 color_scheme=rx.cond(CropsState.category == "", "green", "gray"),
                 on_click=CropsState.set_category(""),
+                padding_x=["10px", "10px", "14px"],
             ),
             rx.foreach(
                 CropsState.categories,
                 lambda c: rx.button(
-                    c, size="1", radius="full",
+                    c, size=rx.breakpoints(initial="1", sm="2"), radius="full",
                     variant=rx.cond(CropsState.category == c, "solid", "soft"),
                     color_scheme=rx.cond(CropsState.category == c, "green", "gray"),
                     on_click=CropsState.set_category(c),
+                    padding_x=["10px", "10px", "14px"],
                 ),
             ),
             wrap="wrap",
-            gap="2",
+            style={"gap": ["8px", "8px", "10px"]},
             width="100%",
         ),
         spacing="3",

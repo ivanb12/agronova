@@ -6,8 +6,9 @@ Las fotos se guardan en assets/cultivos/<slug>.jpg (400 x 300 px) y se suben al
 repositorio, así la app no necesita internet para mostrarlas. Los autores y las
 licencias quedan en docs/CREDITOS_IMAGENES.md (obligatorio por las licencias CC).
 
-Uso:  python scripts/descargar_imagenes_cultivos.py           # solo las que falten
-      python scripts/descargar_imagenes_cultivos.py --todas   # vuelve a bajarlas todas
+Uso:  python scripts/descargar_imagenes_cultivos.py             # solo las que falten
+      python scripts/descargar_imagenes_cultivos.py --todas     # vuelve a bajarlas todas
+      python scripts/descargar_imagenes_cultivos.py Okra Dalia  # rehace esas
 """
 
 from __future__ import annotations
@@ -71,8 +72,23 @@ PALABRAS_PLANTA = ("planta", "fruto", "fruta", "hortaliza", "verdura", "especie"
                    "plant", "fruit", "vegetable", "species", "tree", "herb", "cereal", "flower")
 
 
-# Revisadas a mano: la foto que encuentra no es buena (mapa, foto repetida...). Se usa el emoji.
-DESCARTADAS = {"Esparto", "Romanesco", "Colinabo", "Repollo", "Nectarino"}
+# Revisadas a mano: la foto automática no era buena (mapa, foto repetida...), así que se fija
+# el archivo de Wikimedia Commons que se ha elegido mirando las fotos.
+ARCHIVOS_ELEGIDOS: dict[str, str] = {
+    "Pepinillo": "Whole pickled cucumbers in a glass bowl.jpg",
+    "Repollo": "Brassica oleracea 2011 G1.jpg",
+    "Romanesco": "Romanesco broccoli (Brassica oleracea).jpg",
+    "Colinabo": "Brassica oleracea var. gongylodes (kohlrabi).jpg",
+    "Nectarino": "Nectarines 3.jpg",
+    "Esparto": "Stipa tenacissima kz03.jpg",
+    "Grelos": "Grelos al febrer.jpg",
+    "Babaco": "Babaco.jpg",
+    "Grosella espinosa": "Grosella espinosa (Ribes uva-crispa), Múnich, Alemania, 2012-06-07, DD 01.jpg",
+    "Berza": "Collard-Greens-Bundle.jpg",
+}
+
+# Si aun así no hay una foto buena, se usa el emoji
+DESCARTADAS: set[str] = set()
 
 # Variedades que comparten especie: se buscan por su artículo propio en inglés
 TITULOS_EN = {
@@ -92,6 +108,14 @@ TITULOS_EN = {
     "Rosa": ["Rose"], "Crisantemo": ["Chrysanthemum"], "Petunia": ["Petunia"], "Okra": ["Okra"],
     "Feijoa": ["Feijoa"], "Pino piñonero": ["Pine nut"], "Césped": ["Lawn"],
     "Cactus y suculentas": ["Cactus"], "Lima": ["Key lime"], "Clementino": ["Clementine"],
+    "Pimiento de Padrón": ["Padrón pepper"], "Jalapeño": ["Jalapeño"], "Pepinillo": ["Gherkin"],
+    "Calabaza confitera": ["Butternut squash"], "Lechuga romana": ["Romaine lettuce"],
+    "Achicoria": ["Chicory"], "Berza": ["Collard (plant)"], "Bimi": ["Broccolini"],
+    "Grelos": ["Turnip greens", "Rapini"], "Apionabo": ["Celeriac"], "Caupí": ["Cowpea"],
+    "Judía azuki": ["Adzuki bean"], "Menta piperita": ["Peppermint"], "Hierba luisa": ["Lemon verbena"],
+    "Hierba limón": ["Cymbopogon citratus"], "Anís": ["Anise"], "Alcaparra": ["Caper"],
+    "Dalia": ["Dahlia"], "Pita": ["Agave americana"], "Café": ["Coffea arabica"],
+    "Acebuche": ["Olea oleaster"], "Níscalo": ["Lactarius deliciosus"], "Boletus": ["Boletus edulis"],
 }
 
 
@@ -100,8 +124,50 @@ def parece_planta(datos: dict) -> bool:
     return any(p in texto for p in PALABRAS_PLANTA)
 
 
+def credito(info: dict, articulo: str) -> dict | None:
+    """Datos de la foto si su licencia es libre; None si no lo es."""
+    meta = info.get("extmetadata", {})
+    licencia = limpiar(meta.get("LicenseShortName", {}).get("value", ""))
+    if not licencia.lower().startswith(LICENCIAS_LIBRES):
+        return None
+    return {
+        "url": info.get("thumburl") or info["url"],
+        "licencia": licencia,
+        "autor": limpiar(meta.get("Artist", {}).get("value", "Desconocido"))[:120],
+        "pagina": info.get("descriptionurl", ""),
+        "articulo": articulo,
+    }
+
+
+def buscar_en_commons(cliente: httpx.Client, consulta: str, cuantas: int = 1) -> list[dict]:
+    """Busca fotos (jpg/png) con licencia libre directamente en Wikimedia Commons."""
+    r = cliente.get("https://commons.wikimedia.org/w/api.php", params={
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
+        "gsrsearch": f"{consulta} filetype:bitmap", "gsrlimit": 15,
+        "prop": "imageinfo", "iiprop": "url|extmetadata|mime", "iiurlwidth": 600,
+    })
+    paginas = sorted(r.json().get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
+    fotos = []
+    for pagina in paginas:
+        info = (pagina.get("imageinfo") or [{}])[0]
+        if info.get("mime") not in ("image/jpeg", "image/png"):
+            continue
+        foto = credito(info, f"commons:{pagina['title']}")
+        if foto:
+            fotos.append(foto)
+            if len(fotos) == cuantas:
+                break
+    return fotos
+
+
 def buscar_foto(cliente: httpx.Client, nombre: str, cientifico: str) -> dict | None:
-    """Busca primero por el nombre común (suele traer foto del producto) y, si no, por la especie."""
+    """Busca primero por el nombre común (suele traer foto del producto) y, si no, por la especie.
+
+    Si ningún artículo de Wikipedia tiene una foto libre, la busca directamente en Commons.
+    """
+    if nombre in ARCHIVOS_ELEGIDOS:
+        info = info_commons(cliente, ARCHIVOS_ELEGIDOS[nombre])
+        return credito(info, f"commons:File:{ARCHIVOS_ELEGIDOS[nombre]}") if info else None
     especie = " ".join(cientifico.replace("×", "").split()[:2])
     intentos = [("en", t, False) for t in TITULOS_EN.get(nombre, [])]
     intentos += [("en", cientifico, False), ("es", nombre, True), ("en", especie, False),
@@ -112,20 +178,11 @@ def buscar_foto(cliente: httpx.Client, nombre: str, cientifico: str) -> dict | N
             continue
         archivo = unquote(datos["originalimage"]["source"].split("?")[0].split("/")[-1])
         info = info_commons(cliente, archivo)
-        if not info:
-            continue
-        meta = info.get("extmetadata", {})
-        licencia = limpiar(meta.get("LicenseShortName", {}).get("value", ""))
-        if not licencia.lower().startswith(LICENCIAS_LIBRES):
-            continue
-        return {
-            "url": info.get("thumburl") or info["url"],
-            "licencia": licencia,
-            "autor": limpiar(meta.get("Artist", {}).get("value", "Desconocido"))[:120],
-            "pagina": info.get("descriptionurl", ""),
-            "articulo": f"{idioma}:{datos.get('title', titulo)}",
-        }
-    return None
+        foto = credito(info, f"{idioma}:{datos.get('title', titulo)}") if info else None
+        if foto:
+            return foto
+    fotos = buscar_en_commons(cliente, especie)
+    return fotos[0] if fotos else None
 
 
 def guardar(cliente: httpx.Client, url: str, destino: Path) -> None:
@@ -155,6 +212,7 @@ def escribir_creditos(creditos: dict) -> None:
 def main() -> None:
     DESTINO.mkdir(parents=True, exist_ok=True)
     todas = "--todas" in sys.argv
+    solo = [a for a in sys.argv[1:] if not a.startswith("--")]  # nombres concretos a rehacer
     creditos = json.loads(CREDITOS_JSON.read_text(encoding="utf-8")) if CREDITOS_JSON.exists() else {}
     sin_foto = []
     with httpx.Client(headers=CABECERAS, timeout=20) as cliente:
@@ -162,7 +220,9 @@ def main() -> None:
             if nombre in DESCARTADAS:
                 continue
             archivo = DESTINO / f"{slug(nombre)}.jpg"
-            if archivo.exists() and not todas and nombre in creditos:
+            if solo and nombre not in solo:
+                continue
+            if archivo.exists() and not todas and not solo and nombre in creditos:
                 continue
             try:
                 foto = buscar_foto(cliente, nombre, cientifico)

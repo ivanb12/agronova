@@ -1293,5 +1293,621 @@
   "autor": "Stan Shebs",
   "pagina": "https://commons.wikimedia.org/wiki/File:Rosa_rubiginosa_1.jpg",
   "articulo": "en:Rose"
+ },
+ "Okra": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Okra_%28Abelmoschus_esculentus%29_Feb_2019._DSC_0060_01.jpg/960px-Okra_%28Abelmoschus_esculentus%29_Feb_2019._DSC_0060_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "ADARSHluck",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Okra_(Abelmoschus_esculentus)_Feb_2019._DSC_0060_01.jpg",
+  "articulo": "commons:File:Okra (Abelmoschus esculentus) Feb 2019. DSC 0060 01.jpg"
+ },
+ "Pimiento de Padrón": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Pementos_de_Padron.jpg/960px-Pementos_de_Padron.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Luis Miguel Bugallo Sánchez (http://commons.wikimedia.org/wiki/User:Lmbuga)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Pementos_de_Padron.jpg",
+  "articulo": "en:Padrón pepper"
+ },
+ "Jalapeño": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Immature_jalapeno_capsicum_annuum_var_annuum.jpeg/960px-Immature_jalapeno_capsicum_annuum_var_annuum.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Immature_jalapeno_capsicum_annuum_var_annuum.jpeg",
+  "articulo": "en:Jalapeño"
+ },
+ "Pepinillo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Whole_pickled_cucumbers_in_a_glass_bowl.jpg/960px-Whole_pickled_cucumbers_in_a_glass_bowl.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Horacio Cambeiro",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Whole_pickled_cucumbers_in_a_glass_bowl.jpg",
+  "articulo": "commons:File:Whole pickled cucumbers in a glass bowl.jpg"
+ },
+ "Calabaza confitera": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Cucurbita_moschata_Butternut_2012_G2.jpg/960px-Cucurbita_moschata_Butternut_2012_G2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "George Chernilevsky",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cucurbita_moschata_Butternut_2012_G2.jpg",
+  "articulo": "commons:File:Cucurbita moschata Butternut 2012 G2.jpg"
+ },
+ "Cidra cayote": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Cucurbita_ficifolia_Courge_de_Siam.jpg/960px-Cucurbita_ficifolia_Courge_de_Siam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cucurbita_ficifolia_Courge_de_Siam.jpg",
+  "articulo": "en:Cucurbita ficifolia"
+ },
+ "Calabaza de peregrino": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Courge_encore_verte.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "撮影者はカールおじさんです。",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Courge_encore_verte.jpg",
+  "articulo": "en:Calabash"
+ },
+ "Melón amargo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Momordica_charantia_charantia_-_amantedarmanin_-_133139850.jpeg/960px-Momordica_charantia_charantia_-_amantedarmanin_-_133139850.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 4.0",
+  "autor": "amantedarmanin",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Momordica_charantia_charantia_-_amantedarmanin_-_133139850.jpeg",
+  "articulo": "en:Momordica charantia"
+ },
+ "Kiwano": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Cucumis_metuliferus_fruit_-_whole_and_cross_section.jpg/960px-Cucumis_metuliferus_fruit_-_whole_and_cross_section.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Ivar Leidus",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cucumis_metuliferus_fruit_-_whole_and_cross_section.jpg",
+  "articulo": "commons:File:Cucumis metuliferus fruit - whole and cross section.jpg"
+ },
+ "Lechuga romana": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Starr_070730-7911_Lactuca_sativa.jpg/960px-Starr_070730-7911_Lactuca_sativa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 3.0",
+  "autor": "Forest & Kim Starr",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Starr_070730-7911_Lactuca_sativa.jpg",
+  "articulo": "en:Romaine lettuce"
+ },
+ "Achicoria": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Cichorium_intybus_-_amantedarmanin_-_129658822.jpeg/960px-Cichorium_intybus_-_amantedarmanin_-_129658822.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 4.0",
+  "autor": "amantedarmanin",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cichorium_intybus_-_amantedarmanin_-_129658822.jpeg",
+  "articulo": "en:Chicory"
+ },
+ "Ruibarbo": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/8/81/Rabarber_stelen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Rabarber_stelen.jpg",
+  "articulo": "es:Rheum rhabarbarum"
+ },
+ "Verdolaga": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Common_Purslane%2C_United_States_imported_from_iNaturalist_photo_541953905.jpg/960px-Common_Purslane%2C_United_States_imported_from_iNaturalist_photo_541953905.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 4.0",
+  "autor": "(c) Tyler Ekholm, some rights reserved (CC BY)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Common_Purslane,_United_States_imported_from_iNaturalist_photo_541953905.jpg",
+  "articulo": "en:Portulaca oleracea"
+ },
+ "Collejas": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Bladder_Campion.jpg/960px-Bladder_Campion.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "D. Gordon E. Robertson",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Bladder_Campion.jpg",
+  "articulo": "en:Silene vulgaris"
+ },
+ "Tagarnina": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Scolymus_hispanicus.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "en:User:Iorsh",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Scolymus_hispanicus.jpg",
+  "articulo": "en:Scolymus hispanicus"
+ },
+ "Espinaca de Nueva Zelanda": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Tetragonia_tetragonioides_%28Flower%29.jpg/960px-Tetragonia_tetragonioides_%28Flower%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Ixitixel",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Tetragonia_tetragonioides_(Flower).jpg",
+  "articulo": "es:Tetragonia tetragonoides"
+ },
+ "Repollo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Brassica_oleracea_2011_G1.jpg/960px-Brassica_oleracea_2011_G1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "George Chernilevsky",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Brassica_oleracea_2011_G1.jpg",
+  "articulo": "commons:File:Brassica oleracea 2011 G1.jpg"
+ },
+ "Romanesco": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Romanesco_broccoli_%28Brassica_oleracea%29.jpg/960px-Romanesco_broccoli_%28Brassica_oleracea%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Ivar Leidus",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Romanesco_broccoli_(Brassica_oleracea).jpg",
+  "articulo": "commons:File:Romanesco broccoli (Brassica oleracea).jpg"
+ },
+ "Colinabo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Brassica_oleracea_var._gongylodes_%28kohlrabi%29.jpg/960px-Brassica_oleracea_var._gongylodes_%28kohlrabi%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC0",
+  "autor": "Unknown",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Brassica_oleracea_var._gongylodes_(kohlrabi).jpg",
+  "articulo": "commons:File:Brassica oleracea var. gongylodes (kohlrabi).jpg"
+ },
+ "Berza": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Collard-Greens-Bundle.jpg/960px-Collard-Greens-Bundle.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Evan-Amos",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Collard-Greens-Bundle.jpg",
+  "articulo": "commons:File:Collard-Greens-Bundle.jpg"
+ },
+ "Bimi": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Broccolini.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY 1.0",
+  "autor": "User Agriffin on en.wikipedia",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Broccolini.jpg",
+  "articulo": "en:Broccolini"
+ },
+ "Grelos": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Grelos_al_febrer.jpg/960px-Grelos_al_febrer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Victor M. Vicente Selvas",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Grelos_al_febrer.jpg",
+  "articulo": "commons:File:Grelos al febrer.jpg"
+ },
+ "Rábano picante": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Armoracia_rusticana.jpg/960px-Armoracia_rusticana.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Pethan",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Armoracia_rusticana.jpg",
+  "articulo": "en:Horseradish"
+ },
+ "Apionabo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/C%C3%A9leri-rave-fendu.jpg/960px-C%C3%A9leri-rave-fendu.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "DocteurCosmos",
+  "pagina": "https://commons.wikimedia.org/wiki/File:C%C3%A9leri-rave-fendu.jpg",
+  "articulo": "en:Celeriac"
+ },
+ "Salsifí": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Purple_Salsify_-_Stierch.jpg/960px-Purple_Salsify_-_Stierch.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 4.0",
+  "autor": "Sarah Stierch",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Purple_Salsify_-_Stierch.jpg",
+  "articulo": "en:Tragopogon porrifolius"
+ },
+ "Ñame": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Kambar_wh.jpg/960px-Kambar_wh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Remi Tournebize",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Kambar_wh.jpg",
+  "articulo": "en:Dioscorea alata"
+ },
+ "Yacón": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Yacon.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Yacon.jpg",
+  "articulo": "en:Yacón"
+ },
+ "Caupí": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/0/08/Lobia.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "HeraldDesa at English Wikipedia",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Lobia.jpg",
+  "articulo": "en:Cowpea"
+ },
+ "Judía azuki": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Azuki_Beans.jpg/960px-Azuki_Beans.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Sanjay Acharya",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Azuki_Beans.jpg",
+  "articulo": "commons:File:Azuki Beans.jpg"
+ },
+ "Fenogreco": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Illustration_Trigonella_foenum-graecum0_clean.jpg/960px-Illustration_Trigonella_foenum-graecum0_clean.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Prof. Dr. Otto Wilhelm Thomé\nderivative work: Ninjatacoshell (talk)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Illustration_Trigonella_foenum-graecum0_clean.jpg",
+  "articulo": "en:Fenugreek"
+ },
+ "Teff": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Teff_pluim_Eragrostis_tef.jpg/960px-Teff_pluim_Eragrostis_tef.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "No machine-readable author provided. Rasbak assumed (based on copyright claims).",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Teff_pluim_Eragrostis_tef.jpg",
+  "articulo": "en:Teff"
+ },
+ "Alpiste": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Illustration_Phalaris_canariensis0.jpg/960px-Illustration_Phalaris_canariensis0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Illustration_Phalaris_canariensis0.jpg",
+  "articulo": "en:Canary grass"
+ },
+ "Chía": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Salvia_hispanica_kz2.jpg/960px-Salvia_hispanica_kz2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Krzysztof Ziarnek, Kenraiz",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Salvia_hispanica_kz2.jpg",
+  "articulo": "en:Salvia hispanica"
+ },
+ "Feijoa": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Acca_sellowiana_Fruit_MHNT_Fronton.jpg/960px-Acca_sellowiana_Fruit_MHNT_Fronton.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Didier Descouens",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Acca_sellowiana_Fruit_MHNT_Fronton.jpg",
+  "articulo": "commons:File:Acca sellowiana Fruit MHNT Fronton.jpg"
+ },
+ "Café": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Coffee_Flowers.JPG/960px-Coffee_Flowers.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Marcelo Corrêa",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Coffee_Flowers.JPG",
+  "articulo": "en:Coffea arabica"
+ },
+ "Atemoya": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Webysther_20150411131320_-_Atemoya.jpg/960px-Webysther_20150411131320_-_Atemoya.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Webysther Nunes",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Webysther_20150411131320_-_Atemoya.jpg",
+  "articulo": "en:Atemoya"
+ },
+ "Babaco": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Babaco.jpg/960px-Babaco.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Siegert",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Babaco.jpg",
+  "articulo": "commons:File:Babaco.jpg"
+ },
+ "Lúcuma": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Pouterialucuma1.jpg/960px-Pouterialucuma1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Hipólito Ruiz & José Pavón",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Pouterialucuma1.jpg",
+  "articulo": "en:Lucuma bifera"
+ },
+ "Sapote negro": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Diospyros_nigra_Blanco2.372-cropped.jpg/960px-Diospyros_nigra_Blanco2.372-cropped.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Francisco Manuel Blanco (O.S.A.)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Diospyros_nigra_Blanco2.372-cropped.jpg",
+  "articulo": "en:Diospyros nigra"
+ },
+ "Jaboticaba": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Plinia_cauliflora.jpg/960px-Plinia_cauliflora.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Bruno.karklis",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Plinia_cauliflora.jpg",
+  "articulo": "es:Plinia cauliflora"
+ },
+ "Pitanga": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Pitanga-eugenia-uniflora.jpg/960px-Pitanga-eugenia-uniflora.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Miguel Axcar",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Pitanga-eugenia-uniflora.jpg",
+  "articulo": "commons:File:Pitanga-eugenia-uniflora.jpg"
+ },
+ "Mangostán": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/1/1a/Berthe_Hoola_van_Nooten48.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "Berthe Hoola van Nooten (1817-1892), Pieter De Pannemaeker (lithographer)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Berthe_Hoola_van_Nooten48.jpg",
+  "articulo": "en:Mangosteen"
+ },
+ "Bergamota": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Citrus_bergamia_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-184.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Citrus_bergamia_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-184.jpg",
+  "articulo": "es:Citrus × bergamia"
+ },
+ "Yuzu": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Yuzufruit.jpg/960px-Yuzufruit.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 2.0",
+  "autor": "Nagarazoku from TOKYO, Japan",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Yuzufruit.jpg",
+  "articulo": "es:Citrus ichangensis × Citrus reticulata var. austera"
+ },
+ "Lima kaffir": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Citrus_hystrix_fruit.jpg/960px-Citrus_hystrix_fruit.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 2.0",
+  "autor": "Robyn Jay from Sydney, Australia",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Citrus_hystrix_fruit.jpg",
+  "articulo": "en:Kaffir lime"
+ },
+ "Lima dedo": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Citrus_australasica_green_fruit1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Zaareo",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Citrus_australasica_green_fruit1.JPG",
+  "articulo": "es:Citrus australasica"
+ },
+ "Nectarino": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Nectarines_3.jpg/960px-Nectarines_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 2.0 kr",
+  "autor": "ASADAL, Inc.",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Nectarines_3.jpg",
+  "articulo": "commons:File:Nectarines 3.jpg"
+ },
+ "Endrino": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Closeup_of_blackthorn_aka_sloe_aka_prunus_spinosa_sweden_20050924.jpg/960px-Closeup_of_blackthorn_aka_sloe_aka_prunus_spinosa_sweden_20050924.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Martin Olsson (mnemo on en/sv wikipedia and commons, martin@minimum.se)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Closeup_of_blackthorn_aka_sloe_aka_prunus_spinosa_sweden_20050924.jpg",
+  "articulo": "en:Prunus spinosa"
+ },
+ "Níspero europeo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Medlar_pomes_and_leaves.jpg/960px-Medlar_pomes_and_leaves.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 2.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Medlar_pomes_and_leaves.jpg",
+  "articulo": "en:Mespilus germanica"
+ },
+ "Serbal": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Sorbus_domestica_FruitsLeaves_BotGardBln0906a.JPG/960px-Sorbus_domestica_FruitsLeaves_BotGardBln0906a.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "BotBln",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Sorbus_domestica_FruitsLeaves_BotGardBln0906a.JPG",
+  "articulo": "en:Cormus domestica"
+ },
+ "Madroño": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Arbutus_unedo_Corsica.jpg/960px-Arbutus_unedo_Corsica.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 2.0",
+  "autor": "jxandreani",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Arbutus_unedo_Corsica.jpg",
+  "articulo": "es:Arbutus unedo"
+ },
+ "Acerolo": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Crataegus_azarolus.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "Henri-Louis Duhamel du Monceau",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Crataegus_azarolus.jpg",
+  "articulo": "es:Crataegus azarolus"
+ },
+ "Arándano rojo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Cranberry_bog.jpg/960px-Cranberry_bog.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Photo by Keith Weller",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cranberry_bog.jpg",
+  "articulo": "en:Vaccinium macrocarpon"
+ },
+ "Grosella espinosa": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Grosella_espinosa_%28Ribes_uva-crispa%29%2C_M%C3%BAnich%2C_Alemania%2C_2012-06-07%2C_DD_01.jpg/960px-Grosella_espinosa_%28Ribes_uva-crispa%29%2C_M%C3%BAnich%2C_Alemania%2C_2012-06-07%2C_DD_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Diego Delso",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Grosella_espinosa_(Ribes_uva-crispa),_M%C3%BAnich,_Alemania,_2012-06-07,_DD_01.jpg",
+  "articulo": "commons:File:Grosella espinosa (Ribes uva-crispa), Múnich, Alemania, 2012-06-07, DD 01.jpg"
+ },
+ "Aronia": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Aronia_melanocarpa_cv_Rubina_P1020524.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "manfred.sause@volloeko.de",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Aronia_melanocarpa_cv_Rubina_P1020524.JPG",
+  "articulo": "en:Aronia melanocarpa"
+ },
+ "Anacardo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Cashew_apples.jpg/960px-Cashew_apples.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Abhishek Jacob",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cashew_apples.jpg",
+  "articulo": "en:Cashew"
+ },
+ "Encina": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Quercus_ilex_JPG1.jpg/960px-Quercus_ilex_JPG1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 3.0",
+  "autor": "Jean-Pol GRANDMONT",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Quercus_ilex_JPG1.jpg",
+  "articulo": "en:Quercus ilex"
+ },
+ "Acebuche": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Olivesfromjordan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "en:User:Nickfraser",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Olivesfromjordan.jpg",
+  "articulo": "en:Olive"
+ },
+ "Menta piperita": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Pfefferminze_natur_peppermint.jpg/960px-Pfefferminze_natur_peppermint.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Pfefferminze_natur_peppermint.jpg",
+  "articulo": "en:Peppermint"
+ },
+ "Melisa": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Lemon_balm_plant.jpg/960px-Lemon_balm_plant.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Amitchell125",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Lemon_balm_plant.jpg",
+  "articulo": "en:Lemon balm"
+ },
+ "Hierba luisa": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Aloysia_citriodora_002.jpg/960px-Aloysia_citriodora_002.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "H. Zell",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Aloysia_citriodora_002.jpg",
+  "articulo": "en:Aloysia citrodora"
+ },
+ "Hierba limón": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Gardenology.org-IMG_2892_rbgs11jan.jpg/960px-Gardenology.org-IMG_2892_rbgs11jan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Raffi Kojian",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Gardenology.org-IMG_2892_rbgs11jan.jpg",
+  "articulo": "en:Cymbopogon citratus"
+ },
+ "Laurel": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Starr-071024-0195-Laurus_nobilis-leaves-Enchanting_Floral_Gardens_of_Kula-Maui_%2824867859296%29.jpg/960px-Starr-071024-0195-Laurus_nobilis-leaves-Enchanting_Floral_Gardens_of_Kula-Maui_%2824867859296%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 3.0 us",
+  "autor": "Forest and Kim Starr",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Starr-071024-0195-Laurus_nobilis-leaves-Enchanting_Floral_Gardens_of_Kula-Maui_(24867859296).jpg",
+  "articulo": "en:Laurus nobilis"
+ },
+ "Comino": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/5/58/Cuminum_cyminum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-198.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Cuminum_cyminum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-198.jpg",
+  "articulo": "en:Cumin"
+ },
+ "Anís": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Koehler1887-PimpinellaAnisum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Koehler1887-PimpinellaAnisum.jpg",
+  "articulo": "en:Anise"
+ },
+ "Alcaparra": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Illustration_Capparis_spinosa0.jpg/960px-Illustration_Capparis_spinosa0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Otto Wilhelm Thomé (1840-1925)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Illustration_Capparis_spinosa0.jpg",
+  "articulo": "en:Caper"
+ },
+ "Caléndula": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Calendula_January_2008-1_filtered.jpg/960px-Calendula_January_2008-1_filtered.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Alvesgaspar",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Calendula_January_2008-1_filtered.jpg",
+  "articulo": "es:Calendula"
+ },
+ "Crisantemo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Chrysanthemum_morifolium_08NOV.jpg/960px-Chrysanthemum_morifolium_08NOV.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "池田正樹 (talk)masaki ikeda",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Chrysanthemum_morifolium_08NOV.jpg",
+  "articulo": "commons:File:Chrysanthemum morifolium 08NOV.jpg"
+ },
+ "Petunia": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Petunia_%C3%97_atkinsiana_Porto_Covo_July_2026-1.jpg/960px-Petunia_%C3%97_atkinsiana_Porto_Covo_July_2026-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Alvesgaspar",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Petunia_%C3%97_atkinsiana_Porto_Covo_July_2026-1.jpg",
+  "articulo": "commons:File:Petunia × atkinsiana Porto Covo July 2026-1.jpg"
+ },
+ "Lisianthus": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/1/18/Eustoma_grandiflorum_purple_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 2.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Eustoma_grandiflorum_purple_02.jpg",
+  "articulo": "en:Eustoma russellianum"
+ },
+ "Alstroemeria": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Alstroemeria_aurea_kz2.jpg/960px-Alstroemeria_aurea_kz2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Krzysztof Ziarnek, Kenraiz",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Alstroemeria_aurea_kz2.jpg",
+  "articulo": "en:Alstroemeria aurea"
+ },
+ "Paniculata": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Gypsophila_paniculata.jpg/960px-Gypsophila_paniculata.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "PiPi",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Gypsophila_paniculata.jpg",
+  "articulo": "es:Gypsophila paniculata"
+ },
+ "Ave del paraíso": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Strelitzia_larger.jpg/960px-Strelitzia_larger.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "Scott Bauer, USDA",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Strelitzia_larger.jpg",
+  "articulo": "commons:File:Strelitzia larger.jpg"
+ },
+ "Buganvilla": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Starr_030418-0061_Bougainvillea_spectabilis.jpg/960px-Starr_030418-0061_Bougainvillea_spectabilis.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 3.0",
+  "autor": "Forest & Kim Starr",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Starr_030418-0061_Bougainvillea_spectabilis.jpg",
+  "articulo": "en:Bougainvillea spectabilis"
+ },
+ "Margarita": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Leucanthemum_vulgare_%27Filigran%27_Flower_2200px.jpg/960px-Leucanthemum_vulgare_%27Filigran%27_Flower_2200px.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Photo by and (c)2008 Derek Ramsey (Ram-Man).  Co-attribution must be given to the Chanticleer Garden.",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Leucanthemum_vulgare_%27Filigran%27_Flower_2200px.jpg",
+  "articulo": "en:Leucanthemum vulgare"
+ },
+ "Dalia": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Borboletas_em_Mini-D%C3%A1lias.JPG/960px-Borboletas_em_Mini-D%C3%A1lias.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Denis Conrado",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Borboletas_em_Mini-D%C3%A1lias.JPG",
+  "articulo": "en:Dahlia pinnata"
+ },
+ "Jazmín": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/6/6e/Jasminum_officinale_-_Bot._Mag._31%2C_1787.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "Botanical Magazine",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Jasminum_officinale_-_Bot._Mag._31,_1787.jpg",
+  "articulo": "en:Jasminum officinale"
+ },
+ "Hortensia": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/%28Natural%29_Hydrangea_macrophylla%2C_Iwafune%2C_Isumi%2C_Chiba%2C_Japan_2.jpg/960px-%28Natural%29_Hydrangea_macrophylla%2C_Iwafune%2C_Isumi%2C_Chiba%2C_Japan_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 4.0",
+  "autor": "belvedere04",
+  "pagina": "https://commons.wikimedia.org/wiki/File:(Natural)_Hydrangea_macrophylla,_Iwafune,_Isumi,_Chiba,_Japan_2.jpg",
+  "articulo": "en:Hydrangea macrophylla"
+ },
+ "Esparto": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Stipa_tenacissima_kz03.jpg/960px-Stipa_tenacissima_kz03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "Krzysztof Ziarnek, Kenraiz",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Stipa_tenacissima_kz03.jpg",
+  "articulo": "commons:File:Stipa tenacissima kz03.jpg"
+ },
+ "Cártamo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Carthamus_tinctorius_%28Flora_of_Tajikistan%29.png/960px-Carthamus_tinctorius_%28Flora_of_Tajikistan%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY 4.0",
+  "autor": "Arkadiusz Nowak, Marcin Nobis, Sylwia Nowak, Agnieszka Nobis, Anna Wróbel, Sebastian Świerszcz, Ewelina Klichowska, Iwon",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Carthamus_tinctorius_(Flora_of_Tajikistan).png",
+  "articulo": "commons:File:Carthamus tinctorius (Flora of Tajikistan).png"
+ },
+ "Camelina": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Camelina_sativa_eF.jpg/960px-Camelina_sativa_eF.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Camelina_sativa_eF.jpg",
+  "articulo": "en:Camelina sativa"
+ },
+ "Pita": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/f/fa/Agave_americana74.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "Public domain",
+  "autor": "PDphoto.org",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Agave_americana74.jpg",
+  "articulo": "es:Agave americana"
+ },
+ "Raigrás": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Lolium_multiflorum_detail.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Kristian Peters -- Fabelfroh 09:38, 2 January 2007 (UTC)",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Lolium_multiflorum_detail.jpeg",
+  "articulo": "en:Lolium multiflorum"
+ },
+ "Esparceta": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Onobrychis_viciifolia_Inflorescence_11April2009_CampoCalatrava.jpg/960px-Onobrychis_viciifolia_Inflorescence_11April2009_CampoCalatrava.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "Public domain",
+  "autor": "javier martin",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Onobrychis_viciifolia_Inflorescence_11April2009_CampoCalatrava.jpg",
+  "articulo": "en:Onobrychis viciifolia"
+ },
+ "Seta de cardo": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Seta_de_cardo_%28Pleurotus_eryngii%29%2C_2012-10-03%2C_DD_01.JPG/960px-Seta_de_cardo_%28Pleurotus_eryngii%29%2C_2012-10-03%2C_DD_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Diego Delso",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Seta_de_cardo_(Pleurotus_eryngii),_2012-10-03,_DD_01.JPG",
+  "articulo": "en:Pleurotus eryngii"
+ },
+ "Níscalo": {
+  "url": "https://upload.wikimedia.org/wikipedia/commons/8/89/Lactarius_deliciosus.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "Desconocido",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Lactarius_deliciosus.jpg",
+  "articulo": "en:Lactarius deliciosus"
+ },
+ "Boletus": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Boletus_edulis_IT.jpg/960px-Boletus_edulis_IT.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 4.0",
+  "autor": "ReddishClover",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Boletus_edulis_IT.jpg",
+  "articulo": "en:Boletus edulis"
+ },
+ "Trufa negra": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Truffe_nature.JPG/960px-Truffe_nature.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "licencia": "CC BY-SA 3.0",
+  "autor": "This illustration was made by (User:Royonx) and released under the license(s) stated above. You are free to use it for a",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Truffe_nature.JPG",
+  "articulo": "en:Tuber melanosporum"
  }
 }
