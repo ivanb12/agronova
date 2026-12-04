@@ -114,3 +114,14 @@ Añadid una entrada cada vez que terminéis algo importante.
   se prepara la base de datos y arrancan la web y el simulador. Ctrl+C lo para todo.
 - Subimos **`agronova.db`** con los datos de ejemplo para que la web funcione nada más clonar el
   repositorio. Los cambios que hace la app al usarla no se suben (ver `CONTRIBUTING.md`).
+
+## 04/12/2026 · Gestión de sensores desde la web (rama `feature/sensores`)
+
+- **Problema:** un campo nuevo dibujado en el mapa no podía tener sensores.
+- El técnico o el administrador tiene un botón **«Sensores»** en el panel para ver, añadir y borrar
+  los sensores del invernadero. Al añadir un sensor se elige el tipo y, si se quiere, un nombre. El
+  identificador (t003, hs003...) y los límites típicos se ponen solos.
+- Si un campo no tiene sensores, el panel lo dice y muestra el botón «Añadir sensor».
+- API: alta, cambio de nombre y baja de sensores (solo técnico o administrador).
+- El simulador vuelve a pedir la lista de sensores cada minuto, así que los nuevos reciben datos sin
+  reiniciarlo, con el clima que toca según el tipo de campo.

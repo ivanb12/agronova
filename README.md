@@ -187,6 +187,9 @@ Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 | PUT | `/api/parcels/{id}` | Cambia nombre, cultivo, ubicación o contorno 🔐 |
 | DELETE | `/api/parcels/{id}` | Borra un campo sin sensores 🔐 |
 | GET | `/api/parcels/{id}/sensors` | Sensores de una parcela |
+| POST | `/api/parcels/{id}/sensors` | Da de alta un sensor (tipo y nombre; el id se genera solo) 🔐 *técnico* |
+| PUT | `/api/sensors/{sensor_id}` | Cambia el nombre de un sensor 🔐 *técnico* |
+| DELETE | `/api/sensors/{sensor_id}` | Borra un sensor con sus lecturas y alertas 🔐 *técnico* |
 | POST | `/api/sensors/{sensor_id}/data` | Envía una lectura de un sensor |
 | GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
 | GET | `/api/dashboard?parcel_id=` | Último valor de cada sensor y alertas pendientes |

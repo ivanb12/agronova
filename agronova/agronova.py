@@ -17,7 +17,7 @@ from .components.avatar import avatar
 from .db import upgrade_schema
 from .pages.ajustes import ajustes_content
 from .pages.cultivos import crop_create_dialog, crop_image, crop_picker_dialog, cultivos_content
-from .pages.mapa import mapa_content
+from .pages.mapa import field_type_icon, mapa_content
 from .pages.usuarios import usuarios_content
 from .state import (RANGES, AlertItem, AuthState, CropsState, DashboardState, MapState,
                     SensorCard, SettingsState, UsersState)
@@ -332,7 +332,8 @@ def page_header() -> rx.Component:
                     margin_left="0",
                 ),
                 rx.hstack(
-                    rx.hstack(rx.icon("warehouse", size=15), rx.text(DashboardState.parcel_field_type),
+                    rx.hstack(field_type_icon(DashboardState.parcel_field_type_key, size=15),
+                              rx.text(DashboardState.parcel_field_type),
                               spacing="1", align="center"),
                     rx.hstack(rx.icon("map-pin", size=15), rx.text(DashboardState.parcel_location),
                               spacing="1", align="center"),
@@ -391,6 +392,12 @@ def page_header() -> rx.Component:
             status_chip(rx.icon("droplets", size=15),
                         rx.cond(DashboardState.irrigating, "Regando ahora", "Sin riego ahora"),
                         DashboardState.irrigating),
+            rx.spacer(),
+            rx.cond(
+                DashboardState.is_tecnico,
+                rx.button(rx.icon("radio", size=15), "Sensores", variant="soft", radius="full",
+                          size="2", flex_shrink="0", on_click=DashboardState.open_sensors),
+            ),
             spacing="2",
             width="100%",
             overflow_x="auto",
@@ -786,6 +793,104 @@ def summary_card() -> rx.Component:
 # ---------------------------------------------------------------- límites (técnico)
 
 
+def sensor_row(s: dict) -> rx.Component:
+    deleting = DashboardState.sensor_delete_id == s["id"]
+    return rx.hstack(
+        rx.center(sensor_icon(s["type"], 16), width="34px", height="34px", border_radius="10px",
+                  background="var(--nv-marca-suave)", color="var(--nv-marca)", flex_shrink="0"),
+        rx.box(
+            rx.text(s["description"], size="2", weight="bold"),
+            rx.text(s["id"], " · ", s["type_label"], " · ", s["limits"], size="1",
+                    style={"color": "var(--nv-gris)"}),
+            flex="1",
+            min_width="0",
+        ),
+        rx.cond(
+            deleting,
+            rx.hstack(
+                rx.button("Borrar", size="1", color_scheme="red", on_click=DashboardState.confirm_delete_sensor),
+                rx.button("No", size="1", variant="soft", color_scheme="gray",
+                          on_click=DashboardState.cancel_delete_sensor),
+                spacing="1",
+            ),
+            rx.icon_button(rx.icon("trash-2", size=15), size="2", variant="ghost", color_scheme="red",
+                           aria_label="Borrar sensor", title="Borrar sensor",
+                           on_click=DashboardState.ask_delete_sensor(s["id"])),
+        ),
+        spacing="3",
+        align="center",
+        width="100%",
+        padding_y="10px",
+        border_bottom="1px solid var(--nv-borde)",
+    )
+
+
+def sensors_dialog() -> rx.Component:
+    """Ver, añadir y borrar los sensores del invernadero (técnico o administrador)."""
+    return rx.dialog.root(
+        rx.dialog.content(
+            rx.dialog.title("Sensores de ", DashboardState.parcel_name),
+            rx.dialog.description(
+                "Cada sensor envía sus lecturas a la API con su identificador "
+                "(POST /api/sensors/{id}/data).", size="2", margin_bottom="0.5em",
+            ),
+            rx.cond(
+                DashboardState.sensors_list.length() > 0,
+                rx.vstack(rx.foreach(DashboardState.sensors_list, sensor_row), spacing="0", width="100%"),
+                rx.text("Aún no hay sensores.", size="2", style={"color": "var(--nv-gris)"}),
+            ),
+            rx.cond(DashboardState.sensor_delete_id != "",
+                    rx.text("Al borrar un sensor se borran también sus lecturas y alertas.",
+                            size="1", color_scheme="red", margin_top="6px")),
+            rx.form(
+                rx.vstack(
+                    rx.text("Añadir sensor", size="3", weight="bold", margin_top="14px"),
+                    rx.flex(
+                        rx.box(
+                            rx.select.root(
+                                rx.select.trigger(width="100%"),
+                                rx.select.content(rx.foreach(
+                                    DashboardState.sensor_types,
+                                    lambda t: rx.select.item(t["label"], value=t["value"]))),
+                                value=DashboardState.new_sensor_type,
+                                on_change=DashboardState.set_new_sensor_type,
+                            ),
+                            flex="1",
+                            min_width="0",
+                        ),
+                        rx.box(
+                            rx.input(id="new_sensor_description", name="description",
+                                     placeholder="Nombre (opcional), p. ej. Suelo sector 2", width="100%"),
+                            flex="1.4",
+                            min_width="0",
+                        ),
+                        direction=rx.breakpoints(initial="column", xs="row"),
+                        gap="2",
+                        width="100%",
+                    ),
+                    rx.text("Se crea con los límites de alerta típicos de ese tipo; luego puedes "
+                            "cambiarlos desde su tarjeta.", size="1", style={"color": "var(--nv-gris)"}),
+                    rx.cond(DashboardState.sensor_error != "",
+                            rx.text(DashboardState.sensor_error, color_scheme="red", size="2")),
+                    rx.hstack(
+                        rx.dialog.close(rx.button("Cerrar", variant="soft", color_scheme="gray", type="button")),
+                        rx.button(rx.icon("plus", size=15), "Añadir sensor", type="submit"),
+                        justify="end",
+                        width="100%",
+                    ),
+                    spacing="2",
+                    width="100%",
+                ),
+                on_submit=DashboardState.add_sensor,
+                reset_on_submit=False,
+            ),
+            max_width="560px",
+        ),
+        open=DashboardState.sensors_open,
+        on_open_change=DashboardState.set_sensors_open,
+    )
+
+
 def thresholds_dialog() -> rx.Component:
     """Diálogo para que el técnico cambie los límites de alerta de un sensor."""
     return rx.dialog.root(
@@ -839,8 +944,25 @@ def index() -> rx.Component:
         plantings_row(),
         rx.cond(
             DashboardState.cards.length() == 0,
-            rx.callout("Este campo todavía no tiene sensores. Cuando se instalen, "
-                       "sus datos aparecerán aquí.", icon="info", width="100%"),
+            rx.vstack(
+                rx.center(rx.icon("radio", size=26, color="var(--nv-marca)"), width="56px", height="56px",
+                          border_radius="16px", background="var(--nv-marca-suave)"),
+                rx.text("Este campo todavía no tiene sensores", size="4", weight="bold"),
+                rx.text(
+                    rx.cond(DashboardState.is_tecnico,
+                            "Añade los sensores que tienes instalados y aquí verás sus datos.",
+                            "Cuando un técnico añada los sensores, aquí verás sus datos."),
+                    size="2", align="center", style={"color": "var(--nv-gris)"},
+                ),
+                rx.cond(DashboardState.is_tecnico,
+                        rx.button(rx.icon("plus", size=16), "Añadir sensor", size="3",
+                                  on_click=DashboardState.open_sensors)),
+                align="center",
+                spacing="3",
+                padding="36px 20px",
+                class_name="nv-tarjeta",
+                width="100%",
+            ),
             rx.vstack(
                 rx.grid(
                     rx.foreach(DashboardState.cards, kpi_card),
@@ -872,6 +994,7 @@ def index() -> rx.Component:
     )
     return rx.fragment(
         thresholds_dialog(),
+        sensors_dialog(),
         crop_picker_dialog(),
         crop_create_dialog(),
         # Refresca los datos cada 5 segundos (tiempo casi real)
