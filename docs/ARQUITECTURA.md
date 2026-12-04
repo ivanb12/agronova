@@ -191,12 +191,18 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
   menos 6. Cambiar la contraseña propia exige la actual. No se puede borrar ni degradar al último
   administrador, ni borrarse a uno mismo.
 
+- **Histórico entre fechas**: las fechas del selector son días completos en hora peninsular
+  (de 00:00 a 23:59:59) y se pasan a UTC, que es como se guarda todo. La gráfica agrupa las lecturas
+  en unos 300 tramos sea cual sea el periodo, para que un mes no cargue miles de puntos.
+- **CSV**: separado por punto y coma, con coma decimal y con BOM, que es lo que necesita el Excel en
+  español para abrirlo bien con un doble clic. Lleva la hora en UTC (la del reto) y en hora local.
+  Como mucho 100.000 lecturas por descarga.
+
 ## Mejoras previstas
 
 - Asignar parcelas a cada agricultor (que cada uno vea solo las suyas).
 - Clave de API por sensor para el envío de datos.
 - Colocar los sensores en el mapa, dentro de su campo.
 - Importar contornos desde SIGPAC o desde un fichero GeoJSON/KML.
-- Selector de fechas libre para el histórico.
 - Más recomendaciones agronómicas (por ejemplo, riego cuando baja la humedad del suelo) y un
   cuaderno de campo con los tratamientos.

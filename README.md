@@ -52,7 +52,9 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 - 📊 **Resumen de 24 h**: valor actual, mínimo, media y máximo de cada sensor.
 - 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
-- 📈 **Histórico** por sensor (6 h, 24 h, 48 h y 7 días) con gráfica.
+- 📈 **Histórico** por sensor con gráfica: 6 h, 24 h, 48 h, 7 días o **entre dos fechas** que elijas.
+- ⬇️ **Descarga en CSV** de las lecturas de todos los sensores del campo en el periodo que estés viendo,
+  lista para abrir en Excel o LibreOffice (punto y coma y coma decimal) y llevar al cuaderno de campo.
 - 🌡️ **Datos de demostración creíbles y sin internet**: un modelo de clima propio simula los sensores **dentro de invernaderos** de la **Costa Tropical** (Carchuna, Motril) y de la **Vega de Granada** (Chauchina), con el efecto del plástico y el riego por goteo.
 - ⚠️ **Alertas** cuando un valor sale de los umbrales mínimo y máximo del sensor. Se pueden marcar como revisadas.
 - 🎯 **Límites según el cultivo**: al plantar un cultivo, el panel propone los límites de temperatura y humedad que le convienen (si hay varios cultivos, la parte en la que coinciden todos). El técnico los aplica a los sensores con un botón.
@@ -218,6 +220,7 @@ añade los sensores de ejemplo nuevos a los dos invernaderos, con su histórico,
 | DELETE | `/api/sensors/{sensor_id}` | Borra un sensor con sus lecturas y alertas 🔐 *técnico* |
 | POST | `/api/sensors/{sensor_id}/data` | Envía una lectura de un sensor |
 | GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
+| GET | `/api/parcels/{id}/data.csv?from=&to=` | Lecturas de todos los sensores del campo en CSV (por defecto, 7 días) |
 | GET | `/api/dashboard?parcel_id=` | Último valor de cada sensor y alertas pendientes |
 | PUT | `/api/sensors/{sensor_id}/thresholds` | Cambia los umbrales 🔐 *solo técnico* |
 | GET | `/api/parcels/{id}/crop-limits` | Límites recomendados según los cultivos plantados |
@@ -263,6 +266,17 @@ Si el valor se sale de los umbrales, `alert` trae `{"type": "HIGH" | "LOW", "mes
 ```bash
 curl "http://localhost:8000/api/sensors/t001/data?limit=3"
 curl "http://localhost:8000/api/sensors/t001/data?from=2026-12-01T00:00:00Z&to=2026-12-01T23:59:59Z"
+```
+
+### Descargar las lecturas de un campo en CSV
+
+```bash
+curl -o lecturas.csv "http://localhost:8000/api/parcels/1/data.csv?from=2026-12-01T00:00:00Z&to=2026-12-03T23:59:59Z"
+```
+
+```text
+fecha_hora_utc;fecha_hora_local;sensor;tipo;descripcion;valor;unidad
+2026-12-01T00:00:00Z;01/12/2026 01:00:00;ce001;conductividad;Conductividad del suelo;2,82;dS/m
 ```
 
 ## Sensores de ejemplo
