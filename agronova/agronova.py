@@ -657,15 +657,21 @@ def chart_card() -> rx.Component:
             rx.recharts.area_chart(
                 rx.recharts.cartesian_grid(stroke_dasharray="4 4", vertical=False, stroke="var(--nv-rejilla)"),
                 rx.recharts.reference_area(y1=DashboardState.chart_low, y2=DashboardState.chart_high,
-                                           fill="rgba(16,185,129,0.07)", if_overflow="hidden"),
+                                           fill="var(--nv-franja)", fill_opacity=1, if_overflow="hidden"),
+                # Bordes de la franja: el mínimo y el máximo del sensor
+                rx.recharts.reference_line(y=DashboardState.chart_low, stroke="var(--nv-ok)",
+                                           stroke_dasharray="6 4", stroke_opacity=0.7, if_overflow="hidden"),
+                rx.recharts.reference_line(y=DashboardState.chart_high, stroke="var(--nv-ok)",
+                                           stroke_dasharray="6 4", stroke_opacity=0.7, if_overflow="hidden"),
                 rx.recharts.area(data_key="valor", name="Valor", type_="monotone",
                                  stroke=DashboardState.chart_color, stroke_width=2.5,
                                  fill=f"color-mix(in srgb, {DashboardState.chart_color} 14%, transparent)",
                                  dot=False, is_animation_active=False),
                 rx.recharts.x_axis(data_key="hora", min_tick_gap=56, font_size=12, tick_line=False,
                                    axis_line=False, stroke="var(--nv-eje)"),
-                rx.recharts.y_axis(width=40, font_size=12, tick_line=False, axis_line=False,
-                                   stroke="var(--nv-eje)", domain=["auto", "auto"]),
+                rx.recharts.y_axis(width=48, font_size=12, tick_line=False, axis_line=False,
+                                   stroke="var(--nv-eje)", domain=DashboardState.chart_domain,
+                                   ticks=DashboardState.chart_ticks, allow_data_overflow=True),
                 rx.recharts.graphing_tooltip(),
                 data=DashboardState.chart_data,
                 width="100%",
@@ -679,7 +685,6 @@ def chart_card() -> rx.Component:
         padding=["16px", "22px"],
         class_name="nv-tarjeta",
         width="100%",
-        height="100%",
     )
 
 
@@ -688,99 +693,125 @@ def chart_card() -> rx.Component:
 
 def alert_item(alert: AlertItem) -> rx.Component:
     color = direction_color(alert.direction)
-    return rx.box(
+    return rx.flex(
         rx.hstack(
-            rx.center(sensor_icon(alert.sensor_type, 16), width="34px", height="34px",
-                      border_radius="10px", background=direction_soft(alert.direction),
+            rx.center(sensor_icon(alert.sensor_type, 16), width="32px", height="32px",
+                      border_radius="9px", background=direction_soft(alert.direction),
                       color=color, flex_shrink="0"),
-            rx.box(
-                rx.text(alert.sensor_label, " ",
-                        rx.cond(alert.direction == "alto", "demasiado alta", "demasiado baja"),
-                        size="2", weight="bold"),
-                rx.text(alert.when, size="1", style={"color": "var(--nv-gris)"}),
-                min_width="0",
-            ),
+            rx.text(alert.sensor_label, " ",
+                    rx.cond(alert.direction == "alto", "demasiado alta", "demasiado baja"),
+                    size="2", weight="bold", flex="1", min_width="0"),
+            rx.text(alert.when, size="1", white_space="nowrap", style={"color": "var(--nv-gris)"}),
             align="center",
             spacing="3",
+            width="100%",
         ),
-        rx.text(alert.message, size="2", margin_top="10px", style={"color": "var(--nv-gris)"}),
+        rx.text(alert.message, size="2", style={"color": "var(--nv-gris)"}),
         rx.hstack(
             rx.icon("lightbulb", size=16, flex_shrink="0", color="var(--nv-luz)"),
             rx.text(alert.advice, size="2", weight="medium"),
             spacing="2",
             align="start",
-            margin_top="10px",
             padding="10px 12px",
             border_radius="10px",
             background="var(--nv-fondo)",
+            width="100%",
         ),
         rx.button(rx.icon("check", size=15), "Marcar como revisada", size="2", variant="soft",
-                  color_scheme="green", margin_top="10px", on_click=DashboardState.ack(alert.id)),
-        padding="14px",
+                  color_scheme="green", on_click=DashboardState.ack(alert.id),
+                  margin_top="auto", align_self="start"),
+        direction="column",
+        gap="10px",
+        padding="14px 16px",
         border_radius="12px",
         border="1px solid var(--nv-borde)",
         border_left=f"4px solid {color}",
+        background="var(--nv-tarjeta)",
+        height="100%",
         width="100%",
     )
 
 
 def history_item(alert: AlertItem) -> rx.Component:
     return rx.hstack(
-        rx.icon("circle-check", size=15, color="var(--nv-gris-claro)", flex_shrink="0"),
+        rx.icon("circle-check", size=14, color="var(--nv-gris-claro)", flex_shrink="0"),
         rx.text(alert.sensor_label, " ", rx.cond(alert.direction == "alto", "alta", "baja"),
-                size="2", weight="medium"),
-        rx.spacer(),
-        rx.text(alert.when, size="1", style={"color": "var(--nv-gris-claro)"}),
+                " · ", alert.when, size="1", white_space="nowrap"),
         align="center",
-        width="100%",
+        spacing="1",
+        style={"color": "var(--nv-gris)"},
     )
 
 
-def alerts_card() -> rx.Component:
-    pending = DashboardState.alerts.length() > 0
-    return rx.vstack(
-        rx.hstack(
-            rx.text("Alertas", size="4", weight="bold"),
-            rx.cond(pending,
-                    pill(DashboardState.alerts.length(), " sin revisar", color="var(--nv-peligro)",
-                         background="var(--nv-peligro-suave)")),
+def alert_history_row() -> rx.Component:
+    return rx.cond(
+        DashboardState.alert_history.length() > 0,
+        rx.flex(
+            rx.text("Revisadas:", size="1", weight="bold", style={"color": "var(--nv-gris-claro)"}),
+            rx.foreach(DashboardState.alert_history, history_item),
+            wrap="wrap",
             align="center",
+            style={"gap": "6px 16px"},
+        ),
+    )
+
+
+def alerts_section() -> rx.Component:
+    """Alertas arriba del panel: lo primero que hay que mirar. Sin alertas, una franja fina."""
+    return rx.cond(
+        DashboardState.alerts.length() > 0,
+        rx.vstack(
+            rx.flex(
+                rx.hstack(
+                    rx.icon("triangle-alert", size=18, color="var(--nv-peligro)"),
+                    rx.text("Alertas", size="4", weight="bold"),
+                    pill(DashboardState.alerts.length(), " sin revisar", color="var(--nv-peligro)",
+                         background="var(--nv-peligro-suave)"),
+                    align="center",
+                    spacing="2",
+                ),
+                rx.spacer(),
+                alert_history_row(),
+                direction=rx.breakpoints(initial="column", md="row"),
+                align=rx.breakpoints(initial="start", md="center"),
+                gap="2",
+                width="100%",
+            ),
+            rx.grid(
+                rx.foreach(DashboardState.alerts, alert_item),
+                # Reparte el ancho según cuántas alertas haya (1, 2 o 3 por fila)
+                grid_template_columns="repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+                spacing="3",
+                width="100%",
+            ),
+            spacing="3",
+            padding=["14px", "18px"],
+            class_name="nv-tarjeta",
+            border="1px solid color-mix(in srgb, var(--nv-peligro) 35%, var(--nv-borde))",
             width="100%",
         ),
-        rx.cond(
-            pending,
-            rx.vstack(rx.foreach(DashboardState.alerts, alert_item), spacing="3", width="100%"),
-            rx.vstack(
-                rx.center(rx.icon("shield-check", size=28, color="var(--nv-ok)"),
-                          width="56px", height="56px", border_radius="16px",
-                          background="var(--nv-ok-suave)"),
-                rx.text("Todo en orden", size="3", weight="bold"),
-                rx.text("Los sensores están dentro de sus límites. Si algo se sale, "
-                        "lo verás aquí con lo que conviene hacer.",
-                        size="2", align="center", style={"color": "var(--nv-gris)"}),
+        rx.flex(
+            rx.hstack(
+                rx.center(rx.icon("shield-check", size=18, color="var(--nv-ok)"),
+                          width="34px", height="34px", border_radius="10px",
+                          background="var(--nv-ok-suave)", flex_shrink="0"),
+                rx.box(
+                    rx.text("Todo en orden", size="2", weight="bold"),
+                    rx.text("Los sensores están dentro de sus límites.", size="1",
+                            style={"color": "var(--nv-gris)"}),
+                ),
                 align="center",
-                spacing="2",
-                padding_y="24px",
-                width="100%",
+                spacing="3",
             ),
+            rx.spacer(),
+            alert_history_row(),
+            direction=rx.breakpoints(initial="column", md="row"),
+            align=rx.breakpoints(initial="start", md="center"),
+            gap="3",
+            padding="12px 16px",
+            class_name="nv-tarjeta",
+            width="100%",
         ),
-        rx.cond(
-            DashboardState.alert_history.length() > 0,
-            rx.vstack(
-                rx.text("Revisadas recientemente", size="1", weight="bold",
-                        style={"color": "var(--nv-gris-claro)"}),
-                rx.foreach(DashboardState.alert_history, history_item),
-                spacing="2",
-                width="100%",
-                padding_top="14px",
-                border_top="1px solid var(--nv-borde)",
-            ),
-        ),
-        spacing="4",
-        padding=["16px", "22px"],
-        class_name="nv-tarjeta",
-        width="100%",
-        height="100%",
     )
 
 
@@ -1111,20 +1142,14 @@ def index() -> rx.Component:
                 width="100%",
             ),
             rx.vstack(
+                alerts_section(),
                 rx.grid(
                     rx.foreach(DashboardState.cards, kpi_card),
                     columns=rx.breakpoints(initial="2", md="4"),
                     spacing=rx.breakpoints(initial="3", sm="4"),
                     width="100%",
                 ),
-                rx.flex(
-                    rx.box(chart_card(), flex="2 1 0", min_width="0", width="100%"),
-                    rx.box(alerts_card(), flex="1 1 0", min_width="0", width="100%"),
-                    direction=rx.breakpoints(initial="column", md="row"),
-                    gap="4",
-                    width="100%",
-                    align="stretch",
-                ),
+                chart_card(),
                 risk_card(),
                 summary_card(),
                 spacing="4",
