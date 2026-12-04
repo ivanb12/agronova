@@ -59,6 +59,7 @@
   --nv-frio-suave: #eff6ff;
   --nv-ok: #059669;
   --nv-ok-suave: #ecfdf5;
+  --nv-franja: rgba(16, 185, 129, 0.10);  /* zona correcta de la gráfica */
 
   --nv-neutro: #f1f5f9;       /* fondo de etiquetas neutras */
   --nv-pista: #eef2f6;        /* barras de rango, hover */
@@ -98,6 +99,7 @@
   --nv-frio-suave: #142a4b;
   --nv-ok: #34d399;
   --nv-ok-suave: #0f3328;
+  --nv-franja: rgba(52, 211, 153, 0.09);
 
   --nv-neutro: #1a2436;
   --nv-pista: #1c2740;

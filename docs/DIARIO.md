@@ -160,3 +160,13 @@ Añadid una entrada cada vez que terminéis algo importante.
   (`agronova/agronomia.py`).
 - 12 pruebas nuevas (60 en total).
 
+
+## 04/12/2026 · Alertas arriba y gráfica a todo el ancho (rama `feature/alertas-panel`)
+
+- **Problema:** la gráfica compartía fila con las alertas y se estiraba hasta su altura, así que quedaba
+  medio vacía. Además la franja verde casi no se veía, porque los límites caían fuera del eje.
+- Las alertas pasan arriba del panel, a todo el ancho y en tarjetas una al lado de otra: es lo primero
+  que hay que mirar. Si no hay ninguna, queda una franja fina de «Todo en orden». Las revisadas van en
+  una línea pequeña.
+- La gráfica ocupa toda la fila. El eje siempre incluye el mínimo y el máximo del sensor, que se marcan
+  con una línea discontinua.

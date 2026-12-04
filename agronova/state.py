@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 from typing import Any
 from datetime import datetime, timedelta
 
@@ -292,6 +293,28 @@ class DashboardState(AuthState):
     def chart_high(self) -> str:
         c = self.selected_card
         return c.threshold_high if c and c.threshold_high else "1000000"
+
+    @rx.var
+    def chart_ticks(self) -> list[int]:
+        """Marcas del eje vertical: abarcan los datos y los límites, para que se vea la franja."""
+        valores = [float(p["valor"]) for p in self.chart_data]
+        c = self.selected_card
+        for limite in (c.threshold_low, c.threshold_high) if c else ():
+            if limite:
+                valores.append(float(limite))
+        if not valores:
+            return []
+        bajo, alto = min(valores), max(valores)
+        paso = next((p for p in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000,
+                                 10000, 20000) if (alto - bajo) / p <= 6), 50000)
+        inicio = int(math.floor(bajo / paso) * paso)
+        fin = max(int(math.ceil(alto / paso) * paso), inicio + paso)
+        return list(range(inicio, fin + 1, paso))
+
+    @rx.var
+    def chart_domain(self) -> list[int]:
+        t = self.chart_ticks
+        return [t[0], t[-1]] if t else [0, 1]
 
     @rx.var
     def has_thresholds(self) -> bool:
