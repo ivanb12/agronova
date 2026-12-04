@@ -138,3 +138,25 @@ Añadid una entrada cada vez que terminéis algo importante.
 - Revisamos todas las fotos nuevas a ojo y cambiamos las 10 que no valían.
 - Las categorías del catálogo estaban muy pegadas: ahora tienen más separación, y en el móvil son
   algo más pequeñas para que no ocupen media pantalla.
+
+## 04/12/2026 · Límites según el cultivo, riesgo de enfermedades y sin internet (rama `feature/riesgo-y-limites`)
+
+- **Límites según el cultivo**: el panel propone los límites de alerta que convienen a lo plantado.
+  Si hay varios cultivos (tomate cherry y albahaca en Carchuna), usa la parte en la que coinciden.
+  El técnico los aplica a los sensores con un botón.
+- **Riesgo de enfermedades**: nueva tarjeta con el riesgo de botritis, mildiu y oídio según las
+  horas de humedad y temperatura de las últimas 24 h, con consejo y cultivos afectados.
+- **Sin internet**: la tipografía ya va dentro del proyecto. Si no carga el satélite, el mapa
+  muestra una cuadrícula y un aviso, y los campos siguen funcionando. Para la final es importante:
+  no sabemos qué wifi habrá en la cooperativa.
+- **Problema:** la gráfica de 24 h solo enseñaba los últimos 17 minutos, porque el simulador manda
+  un dato cada 5 s y se pedían las 200 últimas lecturas. **Solución:** la base de datos agrupa las
+  lecturas en tramos de 15 min.
+- **Problema:** si el portátil estaba apagado, la gráfica tenía un hueco. **Solución:** el
+  simulador rellena el tiempo que ha estado parado al arrancar.
+- **Problema:** con `iniciar.bat`, el simulador se caía con la primera alerta, porque escribía «⚠»
+  en un archivo con la codificación de Windows. **Solución:** el simulador escribe en UTF-8.
+- Los valores agronómicos son orientativos: **pendiente que los revisen los compañeros de agraria**
+  (`agronova/agronomia.py`).
+- 12 pruebas nuevas (60 en total).
+

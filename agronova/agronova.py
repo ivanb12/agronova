@@ -22,11 +22,6 @@ from .pages.usuarios import usuarios_content
 from .state import (RANGES, AlertItem, AuthState, CropsState, DashboardState, MapState,
                     SensorCard, SettingsState, UsersState)
 
-FUENTES = (
-    "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800"
-    "&display=swap"
-)
-
 SOLO_ESCRITORIO = ["none", "none", "none", "flex"]  # se ve a partir de 62em (~990 px)
 SOLO_MOVIL = ["flex", "flex", "flex", "none"]
 
@@ -435,13 +430,86 @@ def planting_chip(p: dict) -> rx.Component:
     )
 
 
+def crop_limit_item(item: dict) -> rx.Component:
+    """Un tipo de sensor con el límite recomendado y, si cambia, el que tiene ahora."""
+    return rx.box(
+        rx.hstack(rx.box(sensor_icon(item["type"], 15), color="var(--nv-marca)"),
+                  rx.text(item["label"], size="1", weight="bold"), spacing="1", align="center"),
+        rx.text(item["recommended"], size="3", weight="bold", margin_top="2px"),
+        rx.cond(item["changes"] != "",
+                rx.text("Ahora: ", item["current"], size="1", style={"color": "var(--nv-gris)"}),
+                rx.text("Ya está así", size="1", style={"color": "var(--nv-ok)"})),
+        padding="8px 12px",
+        border_radius="10px",
+        background="var(--nv-tarjeta)",
+        border="1px solid var(--nv-borde)",
+        min_width="150px",
+    )
+
+
+def crop_limits_box() -> rx.Component:
+    """Aviso con los límites que conviene poner a los sensores según lo plantado."""
+    return rx.cond(
+        DashboardState.crop_limits_pending,
+        rx.vstack(
+            rx.flex(
+                rx.hstack(
+                    rx.center(rx.icon("sprout", size=18), width="36px", height="36px",
+                              border_radius="10px", background="var(--nv-marca)", color="white",
+                              flex_shrink="0"),
+                    rx.box(
+                        rx.text("Límites recomendados para ", DashboardState.crop_limits_crops,
+                                size="2", weight="bold"),
+                        rx.text("Los sensores de este campo tienen otros límites. Con estos, las "
+                                "alertas avisan según lo que necesita lo plantado.",
+                                size="1", style={"color": "var(--nv-gris)"}),
+                        min_width="0",
+                    ),
+                    spacing="3",
+                    align="center",
+                    flex="1",
+                ),
+                rx.cond(
+                    DashboardState.is_tecnico,
+                    rx.button(rx.icon("check", size=16), "Aplicar a los sensores",
+                              on_click=DashboardState.apply_crop_limits, flex_shrink="0"),
+                    rx.text("Tu técnico puede aplicarlos.", size="1",
+                            style={"color": "var(--nv-gris)"}, flex_shrink="0"),
+                ),
+                direction=rx.breakpoints(initial="column", sm="row"),
+                gap="3",
+                align=rx.breakpoints(initial="start", sm="center"),
+                width="100%",
+            ),
+            rx.flex(rx.foreach(DashboardState.crop_limits, crop_limit_item), wrap="wrap", gap="2",
+                    width="100%"),
+            rx.cond(DashboardState.crop_limits_conflict != "",
+                    rx.text("Para la ", DashboardState.crop_limits_conflict, " no hay un rango que "
+                            "sirva a todos los cultivos: decide el técnico.", size="1",
+                            style={"color": "var(--nv-gris)"})),
+            spacing="3",
+            padding="14px",
+            border_radius="14px",
+            background="var(--nv-marca-suave)",
+            border="1px solid var(--nv-marca)",
+            width="100%",
+        ),
+    )
+
+
 def plantings_row() -> rx.Component:
     return rx.vstack(
         rx.hstack(
             rx.text("Cultivos plantados", size="3", weight="bold"),
             rx.text(DashboardState.plantings.length(), size="2", style={"color": "var(--nv-gris)"}),
-            align="baseline",
+            rx.cond(
+                (DashboardState.crop_limits.length() > 0) & ~DashboardState.crop_limits_pending,
+                pill(rx.icon("check", size=12), "Límites ajustados a estos cultivos",
+                     color="var(--nv-ok)", background="var(--nv-ok-suave)"),
+            ),
+            align="center",
             spacing="2",
+            wrap="wrap",
         ),
         rx.box(
             rx.hstack(
@@ -457,6 +525,7 @@ def plantings_row() -> rx.Component:
             overflow_x="auto",
             class_name="nv-sin-barra",
         ),
+        crop_limits_box(),
         spacing="2",
         width="100%",
     )
@@ -712,6 +781,84 @@ def alerts_card() -> rx.Component:
         class_name="nv-tarjeta",
         width="100%",
         height="100%",
+    )
+
+
+# ---------------------------------------------------------------- riesgo de enfermedades
+
+
+def risk_color(nivel) -> rx.Var:
+    return rx.match(nivel, ("alto", "var(--nv-peligro)"), ("medio", "var(--nv-medio)"), "var(--nv-ok)")
+
+
+def risk_soft(nivel) -> rx.Var:
+    return rx.match(nivel, ("alto", "var(--nv-peligro-suave)"), ("medio", "var(--nv-luz-suave)"),
+                    "var(--nv-ok-suave)")
+
+
+def risk_item(r: dict) -> rx.Component:
+    color = risk_color(r["nivel"])
+    return rx.vstack(
+        rx.hstack(
+            rx.center(rx.icon("leaf", size=16), width="34px", height="34px", border_radius="10px",
+                      background=risk_soft(r["nivel"]), color=color, flex_shrink="0"),
+            rx.text(r["nombre"], size="2", weight="bold", flex="1", min_width="0"),
+            pill(r["nivel_texto"], color=color, background=risk_soft(r["nivel"]), flex_shrink="0"),
+            spacing="3",
+            align="center",
+            width="100%",
+        ),
+        rx.text(rx.text.strong(r["horas"], " h"), " favorables en las últimas 24 h (",
+                r["condiciones"], ").", size="1", style={"color": "var(--nv-gris)"}),
+        rx.hstack(
+            rx.cond(r["nivel"] == "bajo",
+                    rx.icon("circle-check", size=15, flex_shrink="0", color="var(--nv-ok)"),
+                    rx.icon("lightbulb", size=15, flex_shrink="0", color="var(--nv-luz)")),
+            rx.text(r["consejo"], size="2", weight="medium"),
+            spacing="2",
+            align="start",
+            padding="8px 10px",
+            border_radius="10px",
+            background="var(--nv-fondo)",
+            width="100%",
+        ),
+        rx.cond(r["afecta"] != "",
+                rx.text("Afecta a lo plantado: ", rx.text.strong(r["afecta"]), size="1",
+                        style={"color": "var(--nv-gris)"})),
+        spacing="2",
+        padding="14px",
+        border_radius="12px",
+        border="1px solid var(--nv-borde)",
+        border_top=f"3px solid {color}",
+        width="100%",
+    )
+
+
+def risk_card() -> rx.Component:
+    return rx.vstack(
+        rx.box(
+            rx.text("Riesgo de enfermedades", size="4", weight="bold"),
+            rx.text("Calculado con la temperatura y la humedad de las últimas 24 horas. Es "
+                    "orientativo: confírmalo mirando las plantas.", size="2",
+                    style={"color": "var(--nv-gris)"}),
+        ),
+        rx.cond(
+            DashboardState.risk_available,
+            rx.grid(rx.foreach(DashboardState.risks, risk_item),
+                    columns=rx.breakpoints(initial="1", md="3"), spacing="3", width="100%"),
+            rx.hstack(
+                rx.icon("info", size=16, color="var(--nv-gris)", flex_shrink="0"),
+                rx.text("Hace falta un sensor de temperatura y otro de humedad ambiente con datos "
+                        "en este campo para calcular el riesgo.", size="2",
+                        style={"color": "var(--nv-gris)"}),
+                spacing="2",
+                align="start",
+            ),
+        ),
+        spacing="3",
+        padding=["16px", "22px"],
+        class_name="nv-tarjeta",
+        width="100%",
     )
 
 
@@ -978,6 +1125,7 @@ def index() -> rx.Component:
                     width="100%",
                     align="stretch",
                 ),
+                risk_card(),
                 summary_card(),
                 spacing="4",
                 width="100%",
@@ -1128,7 +1276,7 @@ def ajustes() -> rx.Component:
 upgrade_schema()
 
 # La API REST se monta dentro del backend de Reflex (puerto 8000).
-app = rx.App(api_transformer=api, stylesheets=[FUENTES, "/agronova.css"])
+app = rx.App(api_transformer=api, stylesheets=["/agronova.css"])
 app.add_page(index, title="Agronova · Panel", on_load=DashboardState.load)
 app.add_page(mapa, route="/mapa", title="Agronova · Mapa de campos", on_load=MapState.load)
 app.add_page(cultivos, route="/cultivos", title="Agronova · Cultivos", on_load=CropsState.load)

@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import auth, services
 from .db import Session
-from .models import Sensor
+from .models import Parcel, Sensor
 
 api = FastAPI(
     title="Agronova API",
@@ -418,3 +418,41 @@ async def delete_sensor(sensor_id: str, user: dict = Depends(require_tecnico)):
         except ValueError as e:
             raise HTTPException(404, str(e)) from e
         return {"ok": True}
+
+
+# ---------- Límites según el cultivo y riesgo de enfermedades ----------
+
+
+async def _parcel_or_404(session, parcel_id: int) -> None:
+    if await session.get(Parcel, parcel_id) is None:
+        raise HTTPException(404, "Campo no encontrado")
+
+
+@api.get("/api/parcels/{parcel_id}/crop-limits")
+async def get_crop_limits(parcel_id: int):
+    """Límites recomendados para los sensores del campo según lo que hay plantado."""
+    async with Session() as session:
+        await _parcel_or_404(session, parcel_id)
+        rec = await services.crop_limits(session, parcel_id)
+    return {
+        "crops": rec["crops"],
+        "limits": {t: {"low": lo, "high": hi} for t, (lo, hi) in rec["limits"].items()},
+        "conflicts": rec["conflicts"],
+    }
+
+
+@api.post("/api/parcels/{parcel_id}/crop-limits/apply")
+async def apply_crop_limits(parcel_id: int, user: dict = Depends(require_tecnico)):
+    """Pone a los sensores del campo los límites recomendados para lo plantado (técnico)."""
+    async with Session() as session:
+        await _parcel_or_404(session, parcel_id)
+        changed = await services.apply_crop_limits(session, parcel_id)
+    return {"updated": [s.id for s in changed]}
+
+
+@api.get("/api/parcels/{parcel_id}/disease-risk")
+async def get_disease_risk(parcel_id: int, hours: int = Query(default=24, ge=1, le=168)):
+    """Riesgo de botritis, mildiu y oídio según la temperatura y la humedad recientes."""
+    async with Session() as session:
+        await _parcel_or_404(session, parcel_id)
+        return await services.disease_risk(session, parcel_id, hours)

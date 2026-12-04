@@ -71,6 +71,32 @@ export function MapaParcelas({
     L.control.layers({ "Satélite": satelite, "Mapa": callejero }, {}, { position: "topright" }).addTo(map);
     L.control.scale({ imperial: false }).addTo(map);
 
+    // Sin internet el fondo (satélite o callejero) no carga. En vez de dejar el mapa gris,
+    // mostramos una cuadrícula y un aviso: los campos se siguen viendo, creando y editando.
+    const aviso = L.control({ position: "bottomleft" });
+    aviso.onAdd = () => {
+      const div = L.DomUtil.create("div", "nv-mapa-aviso");
+      div.innerHTML = "<b>Sin conexión</b>: no se puede cargar el fondo del mapa. "
+        + "Los campos siguen funcionando.";
+      return div;
+    };
+    let fallos = 0;
+    let sinRed = false;
+    const ponerSinRed = (valor) => {
+      if (valor === sinRed) return;
+      sinRed = valor;
+      containerRef.current?.classList.toggle("nv-mapa-sin-red", valor);
+      if (valor) aviso.addTo(map);
+      else aviso.remove();
+    };
+    for (const capa of [satelite, callejero]) {
+      capa.on("tileerror", () => { fallos += 1; if (fallos >= 3) ponerSinRed(true); });
+      capa.on("tileload", () => { fallos = 0; ponerSinRed(false); });
+    }
+    const alPerderRed = () => ponerSinRed(true);
+    window.addEventListener("offline", alPerderRed);
+    if (navigator.onLine === false) ponerSinRed(true);
+
     groupRef.current = L.featureGroup().addTo(map);
     // Puntos en el centro de cada campo: solo se ven con el mapa alejado,
     // porque a esa escala los polígonos son demasiado pequeños.
@@ -99,6 +125,7 @@ export function MapaParcelas({
     const timer = setTimeout(() => map.invalidateSize(), 250);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("offline", alPerderRed);
       map.remove();
       mapRef.current = null;
     };

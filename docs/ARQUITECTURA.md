@@ -33,6 +33,7 @@ de la interfaz como la API REST. La API se monta con `rx.App(api_transformer=api
 | `pages/mapa.py` | Página del mapa: lista de campos y diálogos de crear, editar y borrar. |
 | `components/mapa_parcelas.jsx` + `mapa.py` | Mapa en React. El `.py` lo envuelve para usarlo desde Python. |
 | `geo.py` | Validación de polígonos GeoJSON y cálculo de superficie, sin librerías externas. |
+| `agronomia.py` | Conocimiento agronómico: límites recomendados de cada cultivo y reglas de riesgo de enfermedades. No toca la base de datos. |
 
 **Por qué así:** la API y la interfaz comparten `services.py`, así que la lógica
 (por ejemplo, cuándo salta una alerta) está en un solo sitio. Además, el trabajo se
@@ -100,7 +101,8 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
   humedad ambiente en azul, suelo en verde y luz en ámbar. El rojo indica un valor alto y el azul
   uno bajo.
 - Los colores y la tipografía (Plus Jakarta Sans) están definidos como variables en
-  `assets/agronova.css`. El logo y los colores de marca salen del logo del equipo
+  `assets/agronova.css`. La fuente va dentro del proyecto (`assets/fonts/`, licencia OFL) y no se
+  pide a Google Fonts, así que la web se ve igual sin internet. El logo y los colores de marca salen del logo del equipo
   (`docs/img/logo-original.png`).
 - Cuidado con los puntos de corte: las props de Radix (`columns`, `direction`) usan
   xs = 520 px, sm = 768 px y md = 1024 px. Las listas de estilo (`display=[...]`) usan los de
@@ -126,6 +128,42 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - El simulador lee el `field_type` de cada campo y `clima.lecturas()` cambia el modelo según el tipo:
   invernadero completo, túnel intermedio, malla con sombra, o aire libre con o sin riego.
 
+## Límites según el cultivo y riesgo de enfermedades
+
+- **`agronomia.py`** guarda el conocimiento agronómico separado del resto. Son valores
+  **orientativos** para cultivo protegido en Granada; conviene que los revise el equipo de agraria.
+- **Límites**: cada una de las 18 categorías del catálogo tiene un rango de temperatura, humedad
+  ambiente y humedad del suelo, y los cultivos principales (tomate, pimiento, aguacate, mango...)
+  tienen el suyo propio. Si en un campo hay varios cultivos, `combinar()` se queda con la parte en
+  la que coinciden todos. Si no coinciden (setas y melón, por ejemplo), ese tipo se marca como
+  conflicto y no se recomienda nada.
+- El panel enseña la propuesta cuando los límites de los sensores no coinciden con ella. Solo el
+  técnico la aplica (`services.apply_crop_limits`), igual que los umbrales a mano.
+- **Riesgo de enfermedades**: se cuentan las horas de las últimas 24 h con las condiciones que
+  favorecen cada hongo, usando la temperatura y la humedad ambiente del campo en tramos de 15 min:
+
+  | Enfermedad | Condiciones | Riesgo medio | Riesgo alto |
+  |---|---|---|---|
+  | Botritis | HR ≥ 90 % y 15–25 °C | 3 h | 6 h |
+  | Mildiu | HR ≥ 90 % y 10–22 °C | 4 h | 8 h |
+  | Oídio | 20–30 °C y HR 50–80 % | 8 h | 14 h |
+
+  Cada resultado dice a qué cultivos del campo afecta y qué conviene hacer. Primero va el riesgo
+  más alto.
+- **Series por tramos** (`services.series`): el simulador envía una lectura cada 5 s, así que pedir
+  "las últimas N lecturas" solo cubría unos minutos. Ahora la base de datos agrupa las lecturas en
+  tramos (15 min para 24 h; para 7 días, tramos más largos) y devuelve la media de cada uno. Las
+  gráficas, los mínimos y el riesgo cubren siempre el periodo completo.
+- **Huecos del simulador**: si ha estado parado, al arrancar rellena el hueco con el mismo modelo
+  de clima (una lectura cada 15 min, máximo 7 días).
+
+## Sin internet
+
+- Todo lo necesario va dentro del proyecto: código, base de datos, fotos de los cultivos y
+  tipografía. Lo único que se descarga son las teselas del mapa (satélite de Esri y OpenStreetMap).
+- Si las teselas fallan (3 errores seguidos) o el navegador pierde la conexión, el mapa pone una
+  cuadrícula de fondo y un aviso. Los contornos de los campos se siguen viendo y editando.
+
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.
@@ -145,4 +183,5 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - Colocar los sensores en el mapa, dentro de su campo.
 - Importar contornos desde SIGPAC o desde un fichero GeoJSON/KML.
 - Selector de fechas libre para el histórico.
-- Recomendaciones agronómicas según los datos (por ejemplo, riego cuando baja la humedad del suelo).
+- Más recomendaciones agronómicas (por ejemplo, riego cuando baja la humedad del suelo) y un
+  cuaderno de campo con los tratamientos.

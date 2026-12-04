@@ -207,6 +207,7 @@ class DashboardState(AuthState):
             }
             for p, c in rows
         ]
+        await self._load_crop_limits()
 
     @rx.event
     async def remove_planting(self, planting_id: str):
@@ -354,12 +355,13 @@ class DashboardState(AuthState):
         async with Session() as session:
             readings = await services.last_readings(session, pid)
             alerts = await services.recent_alerts(session, pid, limit=12)
+            # Medias de cada cuarto de hora de las últimas 24 h (da igual cada cuánto lleguen datos)
             histories = {
-                r["sensor_id"]: await services.history(
-                    session, r["sensor_id"], date_from=now - timedelta(hours=24), limit=200
-                )
+                r["sensor_id"]: await services.series(session, r["sensor_id"], now - timedelta(hours=24))
                 for r in readings
             }
+            risk = await services.disease_risk(session, pid)
+        self._set_risk(risk)
 
         self.cards = [self._card(r, histories.get(r["sensor_id"], [])) for r in readings]
         labels = {c.sensor_id: c.label for c in self.cards}
@@ -468,17 +470,90 @@ class DashboardState(AuthState):
             return
         hours = RANGES.get(self.range_label, 24)
         async with Session() as session:
-            rows = await services.history(
+            # Unos 300 puntos sea cual sea el periodo (6 h: cada 72 s; 7 días: cada 35 min)
+            rows = await services.series(
                 session,
                 self.selected_sensor,
-                date_from=services.utcnow() - timedelta(hours=hours),
-                limit=2000,
+                services.utcnow() - timedelta(hours=hours),
+                bucket_seconds=max(60, hours * 3600 // 300),
             )
         fmt = "%d/%m %H:%M" if hours > 24 else "%H:%M"
         self.chart_data = [
-            {"hora": (r.timestamp + timedelta(hours=1)).strftime(fmt), "valor": r.value}
+            {"hora": (r.timestamp + timedelta(hours=1)).strftime(fmt), "valor": round(r.value, 2)}
             for r in rows
         ]
+
+    # ---------- Riesgo de enfermedades (últimas 24 h) ----------
+
+    risks: list[dict[str, str]] = []
+    risk_available: bool = False
+    risk_hours: str = ""
+
+    def _set_risk(self, risk: dict):
+        textos = {"alto": "Riesgo alto", "medio": "Riesgo medio", "bajo": "Riesgo bajo"}
+        self.risk_available = risk["available"]
+        self.risk_hours = _num(risk["hours"], 0) if risk["hours"] >= 10 else _num(risk["hours"])
+        self.risks = [
+            {
+                "clave": r["clave"], "nombre": r["nombre"], "nivel": r["nivel"],
+                "nivel_texto": textos[r["nivel"]],
+                "horas": (_num(r["horas"]) if r["horas"] % 1 else f"{r['horas']:.0f}"),
+                "condiciones": r["condiciones"], "consejo": r["consejo"],
+                "afecta": ", ".join(r["afecta"]),
+            }
+            for r in risk["risks"]
+        ]
+
+    # ---------- Límites recomendados según lo plantado ----------
+
+    crop_limits: list[dict[str, str]] = []
+    crop_limits_crops: str = ""
+    crop_limits_pending: bool = False  # algún sensor tiene límites distintos a los recomendados
+    crop_limits_conflict: str = ""
+
+    async def _load_crop_limits(self):
+        pid = int(self.parcel_id)
+        async with Session() as session:
+            rec = await services.crop_limits(session, pid)
+            sensors = await services.list_sensors(session, pid)
+        nombres = rec["crops"]
+        self.crop_limits_crops = (" y ".join([", ".join(nombres[:-1]), nombres[-1]])
+                                  if len(nombres) > 1 else "".join(nombres))
+        items, pending = [], False
+        for tipo, (bajo, alto) in rec["limits"].items():
+            del_tipo = [s for s in sensors if s.type == tipo]
+            if not del_tipo:
+                continue
+            unidad = del_tipo[0].unit
+            distinto = any((s.threshold_low, s.threshold_high) != (bajo, alto) for s in del_tipo)
+            pending = pending or distinto
+            ahora = del_tipo[0]
+            items.append({
+                "type": tipo, "label": TYPE_LABELS.get(tipo, tipo),
+                "recommended": f"{_fmt(bajo)} – {_fmt(alto)} {unidad}",
+                "current": (f"{_fmt(ahora.threshold_low)} – {_fmt(ahora.threshold_high)} {unidad}"
+                            if ahora.threshold_low is not None or ahora.threshold_high is not None
+                            else "sin límites"),
+                "changes": "1" if distinto else "",
+            })
+        self.crop_limits = items
+        self.crop_limits_pending = pending
+        self.crop_limits_conflict = ", ".join(
+            TYPE_LABELS.get(t, t).lower() for t in rec["conflicts"])
+
+    @rx.event
+    async def apply_crop_limits(self):
+        """Pone a los sensores del campo los límites recomendados para lo plantado (técnico)."""
+        if not self.is_tecnico:  # también se comprueba aquí, no solo ocultando el botón
+            return
+        async with Session() as session:
+            cambiados = await services.apply_crop_limits(session, int(self.parcel_id))
+        await self.refresh()
+        n = len(cambiados)
+        return rx.toast.success(
+            f"Límites ajustados a {self.crop_limits_crops}: {n} sensor{'es' if n != 1 else ''} "
+            "actualizado" + ("s" if n != 1 else "")
+        )
 
     @rx.event
     async def set_parcel(self, value: str):

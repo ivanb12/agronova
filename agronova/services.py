@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from typing import NamedTuple
 
-from sqlalchemy import func, select
+from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import auth, geo
+from . import agronomia, auth, geo
 from .models import Alert, Crop, Parcel, Planting, Sensor, SensorData, User
 
 
@@ -119,6 +120,32 @@ async def history(
     rows = list((await session.scalars(query)).all())
     rows.reverse()
     return rows
+
+
+class Punto(NamedTuple):
+    """Media de las lecturas de un sensor en un tramo de tiempo."""
+
+    timestamp: datetime
+    value: float
+
+
+async def series(
+    session: AsyncSession, sensor_id: str, date_from: datetime, bucket_seconds: int = 900
+) -> list[Punto]:
+    """Lecturas desde `date_from` agrupadas en tramos (por defecto de 15 min), con su media.
+
+    Así da igual que el simulador envíe una lectura cada 5 segundos o cada 15 minutos: 24 horas
+    son siempre ~96 puntos, y las gráficas y los cálculos cubren de verdad todo el periodo.
+    """
+    segundos = cast(func.strftime("%s", SensorData.timestamp), Integer)
+    tramo = segundos // bucket_seconds
+    query = (
+        select(func.min(SensorData.timestamp), func.avg(SensorData.value))
+        .where(SensorData.sensor_id == sensor_id, SensorData.timestamp >= to_utc_naive(date_from))
+        .group_by(tramo)
+        .order_by(tramo)
+    )
+    return [Punto(ts, float(v)) for ts, v in (await session.execute(query)).all()]
 
 
 async def last_readings(session: AsyncSession, parcel_id: int | None = None) -> list[dict]:
@@ -687,3 +714,68 @@ async def delete_sensor(session: AsyncSession, sensor_id: str) -> None:
     await session.execute(delete(Alert).where(Alert.sensor_id == sensor_id))
     await session.delete(sensor)
     await session.commit()
+
+
+# ---------- Límites recomendados según lo plantado ----------
+
+
+async def crop_limits(session: AsyncSession, parcel_id: int) -> dict:
+    """Límites que conviene poner a los sensores de un campo según sus cultivos.
+
+    Devuelve {"crops": [nombres], "limits": {tipo: (mín, máx)}, "conflicts": [tipos]}.
+    """
+    rows = await list_plantings(session, parcel_id)
+    cultivos = list(dict.fromkeys((c.name, c.category) for _, c in rows))
+    limites, conflictos = agronomia.combinar(cultivos)
+    return {"crops": [n for n, _ in cultivos], "limits": limites, "conflicts": conflictos}
+
+
+async def apply_crop_limits(session: AsyncSession, parcel_id: int) -> list[Sensor]:
+    """Pone a los sensores del campo los límites recomendados para lo plantado.
+
+    Devuelve los sensores que han cambiado. Si no hay cultivos, no cambia nada.
+    """
+    if await session.get(Parcel, parcel_id) is None:
+        raise ValueError("Campo no encontrado")
+    limites = (await crop_limits(session, parcel_id))["limits"]
+    cambiados = []
+    for sensor in await list_sensors(session, parcel_id):
+        if sensor.type in limites:
+            bajo, alto = limites[sensor.type]
+            if (sensor.threshold_low, sensor.threshold_high) != (bajo, alto):
+                sensor.threshold_low, sensor.threshold_high = bajo, alto
+                cambiados.append(sensor)
+    await session.commit()
+    return cambiados
+
+
+# ---------- Riesgo de enfermedades ----------
+
+TRAMO_RIESGO = 900  # segundos: se mira la media de cada cuarto de hora
+
+
+async def disease_risk(session: AsyncSession, parcel_id: int, hours: int = 24) -> dict:
+    """Riesgo de botritis, mildiu y oídio en un campo según sus últimas `hours` horas.
+
+    Necesita un sensor de temperatura y otro de humedad ambiente en el campo. Devuelve
+    {"available": bool, "hours": horas con datos, "risks": [...]} (ver agronomia.riesgo_enfermedades).
+    """
+    sensores = {s.type: s for s in await list_sensors(session, parcel_id)}
+    temp, hum = sensores.get("temperatura"), sensores.get("humedad_ambiental")
+    if temp is None or hum is None:
+        return {"available": False, "hours": 0.0, "risks": []}
+    desde = utcnow() - timedelta(hours=hours)
+
+    def por_tramo(puntos: list[Punto]) -> dict[int, float]:
+        return {int(p.timestamp.timestamp()) // TRAMO_RIESGO: p.value for p in puntos}
+
+    t = por_tramo(await series(session, temp.id, desde, TRAMO_RIESGO))
+    h = por_tramo(await series(session, hum.id, desde, TRAMO_RIESGO))
+    pares = [(t[k], h[k]) for k in sorted(t.keys() & h.keys())]
+    cultivos = [c.name for _, c in await list_plantings(session, parcel_id)]
+    horas_tramo = TRAMO_RIESGO / 3600
+    return {
+        "available": bool(pares),
+        "hours": len(pares) * horas_tramo,
+        "risks": agronomia.riesgo_enfermedades(pares, horas_tramo, list(dict.fromkeys(cultivos))),
+    }
