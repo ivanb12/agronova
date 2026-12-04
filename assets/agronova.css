@@ -166,3 +166,44 @@ body {
   .nv-pulsable, .nv-lateral-item { transition: none; }
   .nv-pulsable:hover { transform: none; }
 }
+
+/* ---- Móvil ---- */
+
+/* Filas que se desplazan en horizontal sin enseñar la barra */
+.nv-sin-barra { scrollbar-width: none; -ms-overflow-style: none; }
+.nv-sin-barra::-webkit-scrollbar { display: none; }
+
+/* Barra de pestañas inferior (solo en móvil) */
+.nv-pestanas {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background: color-mix(in srgb, var(--nv-tarjeta) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--nv-borde);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+.nv-pestana {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border-radius: 12px;
+  color: var(--nv-gris);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.nv-pestana[data-activo="true"] { color: var(--nv-marca); }
+.nv-pestana[data-activo="true"] .nv-pestana-icono { background: var(--nv-marca-suave); }
+.nv-pestana-icono {
+  display: flex; align-items: center; justify-content: center;
+  width: 46px; height: 28px; border-radius: 999px;
+  transition: background .15s ease;
+}
+@media (min-width: 62em) { .nv-pestanas { display: none; } }

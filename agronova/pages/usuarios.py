@@ -208,6 +208,48 @@ def delete_dialog() -> rx.Component:
     )
 
 
+def user_item(u: dict) -> rx.Component:
+    """Versión para el móvil: una tarjeta compacta por persona con sus botones visibles."""
+    return rx.hstack(
+        user_avatar(
+            u["avatar"], u["initials"], size="42px", font_size="14px",
+            background=rx.match(u["role"], ("admin", "#ede9fe"), ("tecnico", "#dbeafe"), "#dcfce7"),
+            color=rx.match(u["role"], ("admin", "#6d28d9"), ("tecnico", "#1d4ed8"), "#15803d"),
+        ),
+        rx.box(
+            rx.hstack(
+                rx.text(rx.cond(u["full_name"] != "", u["full_name"], u["username"]), weight="bold",
+                        size="2", white_space="nowrap", overflow="hidden", text_overflow="ellipsis"),
+                rx.cond(u["is_me"] != "", rx.badge("Tú", variant="outline", size="1", radius="full")),
+                spacing="2",
+                align="center",
+            ),
+            rx.box(role_badge(u["role"], u["role_label"]), margin_top="4px"),
+            flex="1",
+            min_width="0",
+        ),
+        rx.menu.root(
+            rx.menu.trigger(rx.icon_button(rx.icon("ellipsis-vertical", size=18), variant="ghost",
+                                           color_scheme="gray", aria_label="Acciones")),
+            rx.menu.content(
+                rx.menu.item(rx.icon("pencil", size=14), "Editar nombre y rol",
+                             on_click=UsersState.open_edit(u["id"])),
+                rx.menu.item(rx.icon("key-round", size=14), "Cambiar contraseña",
+                             on_click=UsersState.open_password(u["id"])),
+                rx.menu.separator(),
+                rx.menu.item(rx.icon("trash-2", size=14), "Borrar usuario", color="red",
+                             disabled=u["is_me"] != "", on_click=UsersState.ask_delete(u["id"])),
+                align="end",
+            ),
+        ),
+        spacing="3",
+        align="center",
+        padding="12px 14px",
+        class_name="nv-tarjeta",
+        width="100%",
+    )
+
+
 def usuarios_content() -> rx.Component:
     return rx.vstack(
         user_form_dialog(),
@@ -244,7 +286,10 @@ def usuarios_content() -> rx.Component:
             class_name="nv-tarjeta",
             width="100%",
             overflow_x="auto",
+            display=["none", "none", "block"],
         ),
+        rx.vstack(rx.foreach(UsersState.users, user_item), spacing="2", width="100%",
+                  display=["flex", "flex", "none"]),
         rx.hstack(
             rx.icon("info", size=15, color="var(--nv-gris)", flex_shrink="0"),
             rx.text("El agricultor ve sus invernaderos; el técnico además cambia los límites de alerta; "

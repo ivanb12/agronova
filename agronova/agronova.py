@@ -73,12 +73,10 @@ def pill(*children, color: rx.Var | str, background: rx.Var | str, **props) -> r
         *children,
         spacing="1",
         align="center",
-        padding="3px 10px",
         border_radius="999px",
-        font_size="12px",
         font_weight="700",
         style={"color": color, "background": background, "white-space": "nowrap"},
-        **props,
+        **{"padding": "3px 10px", "font_size": "12px", **props},
     )
 
 
@@ -106,8 +104,16 @@ def logo(claro: bool = False, completo: bool = False, ancho: str = "200px") -> r
     )
 
 
+def is_active(href: str) -> rx.Var:
+    """True si estamos en esa página (la de inicio de Reflex se llama "/index")."""
+    path = rx.State.router.page.path
+    if href == "/":
+        return (path == "/") | (path == "/index")
+    return path == href
+
+
 def side_link(text: str, icon: str, href: str) -> rx.Component:
-    active = rx.State.router.page.path == href
+    active = is_active(href)
     return rx.link(
         rx.icon(icon, size=18),
         text,
@@ -210,31 +216,59 @@ def sidebar(with_parcels: bool) -> rx.Component:
 
 
 def mobile_bar() -> rx.Component:
+    """Barra superior en el móvil: logo, modo claro/oscuro y tu foto (lleva a Ajustes)."""
     return rx.hstack(
-        rx.link(rx.image(src="/logo-icono.png", alt="Agronova", width="34px", height="34px"), href="/"),
+        rx.link(
+            rx.hstack(
+                rx.image(src="/logo-icono.png", alt="", width="32px", height="32px"),
+                rx.text("AGRONOVA", font_size="17px", font_weight="800",
+                        style={"color": "var(--nv-marca-oscura)", "letter-spacing": "0.01em"}),
+                spacing="2",
+                align="center",
+            ),
+            href="/",
+            underline="none",
+        ),
         rx.spacer(),
-        rx.link(rx.icon_button(rx.icon("layout-dashboard", size=18), variant="soft", color_scheme="gray",
-                               aria_label="Panel"), href="/"),
-        rx.link(rx.icon_button(rx.icon("map", size=18), variant="soft", color_scheme="gray",
-                               aria_label="Mapa de campos"), href="/mapa"),
-        rx.link(rx.icon_button(rx.icon("sprout", size=18), variant="soft", color_scheme="gray",
-                               aria_label="Cultivos"), href="/cultivos"),
-        rx.cond(AuthState.is_admin,
-                rx.link(rx.icon_button(rx.icon("users", size=18), variant="soft", color_scheme="gray",
-                                       aria_label="Usuarios"), href="/usuarios")),
-        rx.color_mode.button(variant="soft", color_scheme="gray", size="2"),
+        rx.color_mode.button(variant="ghost", color_scheme="gray", size="2"),
         rx.link(avatar(AuthState.avatar, AuthState.initials, size="34px"), href="/ajustes",
                 aria_label="Ajustes de tu cuenta"),
         align="center",
-        spacing="2",
+        spacing="3",
         width="100%",
-        padding="10px 12px",
-        background="var(--nv-tarjeta)",
+        padding="10px 16px",
+        background="color-mix(in srgb, var(--nv-tarjeta) 92%, transparent)",
+        style={"backdrop_filter": "blur(10px)"},
         border_bottom="1px solid var(--nv-borde)",
         position="sticky",
         top="0",
         z_index="10",
         display=SOLO_MOVIL,
+    )
+
+
+def tab(text: str, icon: str, href: str) -> rx.Component:
+    active = is_active(href)
+    return rx.link(
+        rx.box(rx.icon(icon, size=20), class_name="nv-pestana-icono"),
+        text,
+        href=href,
+        class_name="nv-pestana",
+        custom_attrs={"data-activo": active},
+        underline="none",
+    )
+
+
+def bottom_tabs() -> rx.Component:
+    """Barra de pestañas abajo, como en las apps del móvil (en escritorio se oculta por CSS)."""
+    return rx.el.nav(
+        tab("Panel", "layout-dashboard", "/"),
+        tab("Mapa", "map", "/mapa"),
+        tab("Cultivos", "sprout", "/cultivos"),
+        rx.cond(AuthState.is_admin, tab("Usuarios", "users", "/usuarios")),
+        tab("Ajustes", "settings", "/ajustes"),
+        class_name="nv-pestanas",
+        aria_label="Navegación",
     )
 
 
@@ -247,7 +281,9 @@ def shell(content: rx.Component, with_parcels: bool = False) -> rx.Component:
             content,
             flex="1",
             min_width="0",
+            padding_bottom=["84px", "84px", "84px", "0"],  # hueco para las pestañas del móvil
         ),
+        bottom_tabs(),
         min_height="100vh",
         background="var(--nv-fondo)",
     )
@@ -259,9 +295,10 @@ def shell(content: rx.Component, with_parcels: bool = False) -> rx.Component:
 def status_chip(icon, text, active) -> rx.Component:
     return rx.hstack(
         icon,
-        rx.text(text, size="2", weight="medium"),
+        rx.text(text, size="2", weight="medium", white_space="nowrap"),
         spacing="2",
         align="center",
+        flex_shrink="0",
         padding="6px 12px",
         border_radius="999px",
         background="var(--nv-tarjeta)",
@@ -274,9 +311,26 @@ def page_header() -> rx.Component:
     return rx.vstack(
         rx.flex(
             rx.box(
-                rx.text("Invernaderos", size="2", weight="medium", style={"color": "var(--nv-gris)"}),
-                rx.heading(DashboardState.parcel_name, size=rx.breakpoints(initial="7", sm="8"),
-                           weight="bold", style={"letter-spacing": "-0.035em"}),
+                rx.text("Invernaderos", size="2", weight="medium", style={"color": "var(--nv-gris)"},
+                        display=SOLO_ESCRITORIO),
+                rx.heading(DashboardState.parcel_name, size="8", weight="bold",
+                           style={"letter-spacing": "-0.035em"}, display=["none", "none", "none", "block"]),
+                # En el móvil el nombre es un desplegable para cambiar de invernadero
+                rx.box(
+                    rx.select.root(
+                        rx.select.trigger(variant="ghost", style={"font_size": "22px", "font_weight": "800",
+                                                                  "letter-spacing": "-0.03em",
+                                                                  "padding_left": "0"}),
+                        rx.select.content(
+                            rx.foreach(DashboardState.parcels,
+                                       lambda p: rx.select.item(p["name"], value=p["id"]))
+                        ),
+                        value=DashboardState.parcel_id,
+                        on_change=DashboardState.set_parcel,
+                    ),
+                    display=["block", "block", "block", "none"],
+                    margin_left="0",
+                ),
                 rx.hstack(
                     rx.hstack(rx.icon("warehouse", size=15), rx.text(DashboardState.parcel_field_type),
                               spacing="1", align="center"),
@@ -285,18 +339,20 @@ def page_header() -> rx.Component:
                     rx.cond(DashboardState.parcel_zone != "",
                             pill(DashboardState.parcel_zone, color="var(--nv-marca-oscura)",
                                  background="var(--nv-marca-suave)")),
-                    spacing="4",
+                    spacing=rx.breakpoints(initial="2", sm="4"),
                     align="center",
                     wrap="wrap",
-                    margin_top="6px",
-                    font_size="14px",
-                    style={"color": "var(--nv-gris)"},
+                    margin_top=["2px", "6px"],
+                    font_size=["12.5px", "14px"],
+                    style={"color": "var(--nv-gris)", "row-gap": "4px"},
                 ),
+                flex="1",
+                min_width="0",
             ),
             rx.spacer(),
             rx.hstack(
                 rx.box(class_name="nv-latido"),
-                rx.text("Última actualización", size="2", weight="bold"),
+                rx.text("Última actualización", size="2", weight="bold", display=["none", "block"]),
                 rx.text(DashboardState.last_update, size="2",
                         style={"color": "var(--nv-gris)", "font-variant-numeric": "tabular-nums"}),
                 spacing="2",
@@ -304,28 +360,29 @@ def page_header() -> rx.Component:
                 padding="8px 14px",
                 class_name="nv-tarjeta",
                 border_radius="999px",
+                flex_shrink="0",
+                display=["none", "flex"],
             ),
-            direction=rx.breakpoints(initial="column", sm="row"),
+            direction="row",
             gap="3",
             width="100%",
             align=rx.breakpoints(initial="start", sm="end"),
         ),
-        # Selector de invernadero en móvil (en escritorio está en la barra lateral)
-        rx.box(
-            rx.select.root(
-                rx.select.trigger(width="100%"),
-                rx.select.content(
-                    rx.foreach(DashboardState.parcels,
-                               lambda p: rx.select.item(p["name"], value=p["id"]))
-                ),
-                value=DashboardState.parcel_id,
-                on_change=DashboardState.set_parcel,
-                size="3",
-            ),
-            width="100%",
-            display=["block", "block", "block", "none"],
-        ),
         rx.hstack(
+            # En el móvil la hora de actualización va aquí, con los demás chips
+            rx.hstack(
+                rx.box(class_name="nv-latido"),
+                rx.text(DashboardState.last_update, size="2", weight="medium",
+                        style={"font-variant-numeric": "tabular-nums"}),
+                spacing="2",
+                align="center",
+                flex_shrink="0",
+                padding="6px 12px",
+                border_radius="999px",
+                background="var(--nv-tarjeta)",
+                border="1px solid var(--nv-borde)",
+                display=["flex", "none"],
+            ),
             status_chip(rx.cond(DashboardState.is_day, rx.icon("sun", size=15), rx.icon("moon", size=15)),
                         rx.cond(DashboardState.is_day, "De día", "De noche"), True),
             status_chip(rx.icon("wind", size=15),
@@ -335,9 +392,11 @@ def page_header() -> rx.Component:
                         rx.cond(DashboardState.irrigating, "Regando ahora", "Sin riego ahora"),
                         DashboardState.irrigating),
             spacing="2",
-            wrap="wrap",
+            width="100%",
+            overflow_x="auto",
+            class_name="nv-sin-barra",
         ),
-        spacing="4",
+        spacing=rx.breakpoints(initial="3", sm="4"),
         width="100%",
     )
 
@@ -389,6 +448,7 @@ def plantings_row() -> rx.Component:
             ),
             width="100%",
             overflow_x="auto",
+            class_name="nv-sin-barra",
         ),
         spacing="2",
         width="100%",
@@ -422,21 +482,24 @@ def kpi_card(card: SensorCard) -> rx.Component:
     selected = DashboardState.selected_sensor == card.sensor_id
     return rx.box(
         rx.hstack(
-            rx.center(sensor_icon(card.type, 18), width="38px", height="38px", border_radius="11px",
-                      background=card.color_soft, color=card.color, flex_shrink="0"),
-            rx.text(card.label, size="2", weight="bold", style={"color": "var(--nv-gris)"}),
+            rx.center(sensor_icon(card.type, 18), width=["32px", "38px"], height=["32px", "38px"],
+                      border_radius="10px", background=card.color_soft, color=card.color, flex_shrink="0"),
             rx.spacer(),
             pill(direction_text(card.direction), color=direction_color(card.direction),
                  background=direction_soft(card.direction)),
             align="center",
             width="100%",
         ),
+        rx.text(card.label, size="2", weight="bold", margin_top="10px",
+                style={"color": "var(--nv-gris)"}, white_space="nowrap", overflow="hidden",
+                text_overflow="ellipsis"),
         rx.hstack(
-            rx.text(card.value, class_name="nv-cifra", font_size="2.6rem"),
-            rx.text(card.unit, size="4", weight="bold", style={"color": "var(--nv-gris-claro)"}),
+            rx.text(card.value, class_name="nv-cifra", font_size=["1.75rem", "2.2rem", "2.4rem", "2.6rem"]),
+            rx.text(card.unit, size=rx.breakpoints(initial="2", sm="4"), weight="bold",
+                    style={"color": "var(--nv-gris-claro)"}),
             align="baseline",
             spacing="1",
-            margin_top="16px",
+            margin_top="4px",
         ),
         rx.hstack(
             pill(
@@ -444,6 +507,7 @@ def kpi_card(card: SensorCard) -> rx.Component:
                          ("down", rx.icon("arrow-down-right", size=13)), rx.icon("arrow-right", size=13)),
                 rx.cond(card.delta != "", card.delta, "Estable"),
                 color="var(--nv-gris)", background="var(--nv-neutro)",
+                font_size=["10.5px", "12px"], padding=["2px 7px", "3px 10px"],
             ),
             rx.spacer(),
             rx.cond(
@@ -453,7 +517,7 @@ def kpi_card(card: SensorCard) -> rx.Component:
                                aria_label="Cambiar límites de alerta",
                                on_click=DashboardState.open_thresholds(card.sensor_id).stop_propagation),
             ),
-            margin_top="10px",
+            margin_top="8px",
             align="center",
             width="100%",
         ),
@@ -466,19 +530,21 @@ def kpi_card(card: SensorCard) -> rx.Component:
                 rx.recharts.y_axis(hide=True, domain=["dataMin", "dataMax"]),
                 data=card.spark,
                 width="100%",
-                height=64,
+                height="100%",
                 margin={"top": 8, "bottom": 0, "left": 0, "right": 0},
             ),
             margin_x="-4px",
             margin_top="6px",
+            height=["44px", "56px", "64px"],
         ),
         range_bar(card),
-        rx.text(card.range_text, size="1", margin_top="8px", style={"color": "var(--nv-gris)"}),
+        rx.text(card.range_text, size="1", margin_top="8px", style={"color": "var(--nv-gris)"},
+                display=["none", "block"]),
         on_click=DashboardState.select_sensor(card.sensor_id),
         role="button",
         tab_index=0,
         aria_pressed=selected,
-        padding="18px 18px 16px",
+        padding=["12px 12px 12px", "18px 18px 16px"],
         class_name="nv-tarjeta nv-pulsable",
         border=rx.cond(selected, f"2px solid {card.color}", "1px solid var(--nv-borde)"),
         box_shadow=rx.cond(selected, "var(--nv-sombra-fuerte)", "var(--nv-sombra)"),
@@ -511,26 +577,30 @@ def chart_card() -> rx.Component:
             width="100%",
             align=rx.breakpoints(initial="start", xs="center"),
         ),
-        rx.recharts.area_chart(
-            rx.recharts.cartesian_grid(stroke_dasharray="4 4", vertical=False, stroke="var(--nv-rejilla)"),
-            rx.recharts.reference_area(y1=DashboardState.chart_low, y2=DashboardState.chart_high,
-                                       fill="rgba(16,185,129,0.07)", if_overflow="hidden"),
-            rx.recharts.area(data_key="valor", name="Valor", type_="monotone",
-                             stroke=DashboardState.chart_color, stroke_width=2.5,
-                             fill=f"color-mix(in srgb, {DashboardState.chart_color} 14%, transparent)",
-                             dot=False,
-                             is_animation_active=False),
-            rx.recharts.x_axis(data_key="hora", min_tick_gap=56, font_size=12, tick_line=False,
-                               axis_line=False, stroke="var(--nv-eje)"),
-            rx.recharts.y_axis(width=48, font_size=12, tick_line=False, axis_line=False,
-                               stroke="var(--nv-eje)", domain=["auto", "auto"]),
-            rx.recharts.graphing_tooltip(),
-            data=DashboardState.chart_data,
+        rx.box(
+            rx.recharts.area_chart(
+                rx.recharts.cartesian_grid(stroke_dasharray="4 4", vertical=False, stroke="var(--nv-rejilla)"),
+                rx.recharts.reference_area(y1=DashboardState.chart_low, y2=DashboardState.chart_high,
+                                           fill="rgba(16,185,129,0.07)", if_overflow="hidden"),
+                rx.recharts.area(data_key="valor", name="Valor", type_="monotone",
+                                 stroke=DashboardState.chart_color, stroke_width=2.5,
+                                 fill=f"color-mix(in srgb, {DashboardState.chart_color} 14%, transparent)",
+                                 dot=False, is_animation_active=False),
+                rx.recharts.x_axis(data_key="hora", min_tick_gap=56, font_size=12, tick_line=False,
+                                   axis_line=False, stroke="var(--nv-eje)"),
+                rx.recharts.y_axis(width=40, font_size=12, tick_line=False, axis_line=False,
+                                   stroke="var(--nv-eje)", domain=["auto", "auto"]),
+                rx.recharts.graphing_tooltip(),
+                data=DashboardState.chart_data,
+                width="100%",
+                height="100%",
+            ),
+            height=["230px", "260px", "300px", "330px"],
             width="100%",
-            height=330,
+            margin_left=["-8px", "0"],
         ),
         spacing="4",
-        padding="22px",
+        padding=["16px", "22px"],
         class_name="nv-tarjeta",
         width="100%",
         height="100%",
@@ -631,7 +701,7 @@ def alerts_card() -> rx.Component:
             ),
         ),
         spacing="4",
-        padding="22px",
+        padding=["16px", "22px"],
         class_name="nv-tarjeta",
         width="100%",
         height="100%",
@@ -658,9 +728,33 @@ def summary_row(card: SensorCard) -> rx.Component:
     )
 
 
+def summary_item(card: SensorCard) -> rx.Component:
+    """Versión del resumen para el móvil: una línea por sensor."""
+    return rx.hstack(
+        rx.center(sensor_icon(card.type, 16), width="32px", height="32px", border_radius="9px",
+                  background=card.color_soft, color=card.color, flex_shrink="0"),
+        rx.box(
+            rx.text(card.label, size="2", weight="bold"),
+            rx.text("Mín ", card.min24, " · Media ", card.avg24, " · Máx ", card.max24, size="1",
+                    style={"color": "var(--nv-gris)"}),
+            min_width="0",
+            flex="1",
+        ),
+        rx.text(card.value, " ", card.unit, size="2", weight="bold", white_space="nowrap"),
+        spacing="3",
+        align="center",
+        width="100%",
+        padding_y="10px",
+        border_bottom="1px solid var(--nv-borde)",
+        on_click=DashboardState.select_sensor(card.sensor_id),
+    )
+
+
 def summary_card() -> rx.Component:
     return rx.vstack(
         rx.text("Resumen de las últimas 24 horas", size="4", weight="bold"),
+        rx.vstack(rx.foreach(DashboardState.cards, summary_item), spacing="0", width="100%",
+                  display=["flex", "flex", "none"]),
         rx.box(
             rx.table.root(
                 rx.table.header(
@@ -680,9 +774,10 @@ def summary_card() -> rx.Component:
             ),
             width="100%",
             overflow_x="auto",
+            display=["none", "none", "block"],
         ),
         spacing="3",
-        padding="22px",
+        padding=["16px", "22px"],
         class_name="nv-tarjeta",
         width="100%",
     )
@@ -749,8 +844,8 @@ def index() -> rx.Component:
             rx.vstack(
                 rx.grid(
                     rx.foreach(DashboardState.cards, kpi_card),
-                    columns=rx.breakpoints(initial="1", xs="2", md="4"),
-                    spacing="4",
+                    columns=rx.breakpoints(initial="2", md="4"),
+                    spacing=rx.breakpoints(initial="3", sm="4"),
                     width="100%",
                 ),
                 rx.flex(
@@ -769,8 +864,8 @@ def index() -> rx.Component:
         rx.text("Datos de demostración generados por el simulador de Agronova "
                 "(clima de la Costa Tropical y de la Vega de Granada).",
                 size="1", style={"color": "var(--nv-gris-claro)"}),
-        spacing="5",
-        padding=["16px", "20px", "28px", "32px"],
+        spacing=rx.breakpoints(initial="4", sm="5"),
+        padding=["14px", "20px", "28px", "32px"],
         max_width="1400px",
         margin_x="auto",
         width="100%",
@@ -822,8 +917,23 @@ def login() -> rx.Component:
             display=["none", "none", "flex"],
         ),
         rx.center(
+            # Cabecera de color solo en el móvil
             rx.vstack(
-                rx.box(logo(), display=["block", "block", "none"]),
+                logo(claro=True, completo=True, ancho="170px"),
+                rx.text("Tus invernaderos, controlados desde cualquier sitio.", size="3",
+                        weight="medium", style={"color": "#d1fae5"}),
+                class_name="nv-portada",
+                padding="36px 24px 30px",
+                width="100%",
+                border_radius="0 0 24px 24px",
+                spacing="3",
+                display=["flex", "none"],
+                position="absolute",
+                top="0",
+                left="0",
+            ),
+            rx.vstack(
+                rx.box(logo(), display=["none", "block", "none"]),
                 rx.heading("Te damos la bienvenida", size="7", weight="bold",
                            style={"letter-spacing": "-0.03em"}),
                 rx.text("Entra con tu usuario para ver tus invernaderos.",
@@ -863,6 +973,9 @@ def login() -> rx.Component:
                 max_width="380px",
             ),
             padding="24px",
+            padding_top=["210px", "24px"],  # en el móvil, debajo de la cabecera de color
+            position="relative",
+            align_items=["start", "center"],
             background="var(--nv-tarjeta)",
             min_height="100vh",
         ),

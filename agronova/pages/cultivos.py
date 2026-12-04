@@ -257,8 +257,10 @@ def cultivos_content() -> rx.Component:
         crop_create_dialog(),
         rx.flex(
             rx.box(
-                rx.text("Catálogo", size="2", weight="medium", style={"color": "var(--nv-gris)"}),
-                rx.heading("Cultivos", size="8", weight="bold", style={"letter-spacing": "-0.035em"}),
+                rx.text("Catálogo", size="2", weight="medium", style={"color": "var(--nv-gris)"},
+                        display=["none", "block"]),
+                rx.heading("Cultivos", size=rx.breakpoints(initial="7", sm="8"), weight="bold",
+                           style={"letter-spacing": "-0.035em"}),
                 rx.text(CropsState.crops_count, " cultivos. Fotos de Wikimedia Commons; los créditos "
                         "están en docs/CREDITOS_IMAGENES.md.", size="2", style={"color": "var(--nv-gris)"}),
             ),
