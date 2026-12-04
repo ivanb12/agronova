@@ -241,6 +241,13 @@ class DashboardState(AuthState):
         return ""
 
     @rx.var
+    def parcel_field_type_key(self) -> str:
+        for p in self.parcels:
+            if p["id"] == self.parcel_id:
+                return p["field_type"]
+        return "invernadero"
+
+    @rx.var
     def parcel_field_type(self) -> str:
         for p in self.parcels:
             if p["id"] == self.parcel_id:
@@ -501,6 +508,91 @@ class DashboardState(AuthState):
         async with Session() as session:
             await services.acknowledge_alert(session, alert_id)
         await self.refresh()
+
+    # ---------- Alta y baja de sensores (técnico o administrador) ----------
+
+    sensors_open: bool = False
+    sensors_list: list[dict[str, str]] = []
+    sensor_types: list[dict[str, str]] = [
+        {"value": k, "label": v[0]} for k, v in services.SENSOR_TYPES.items()
+    ]
+    new_sensor_type: str = "temperatura"
+    sensor_error: str = ""
+    sensor_delete_id: str = ""
+    sensor_delete_name: str = ""
+
+    async def _load_sensors_list(self):
+        async with Session() as session:
+            sensors = await services.list_sensors(session, int(self.parcel_id))
+        self.sensors_list = [
+            {
+                "id": s.id, "type": s.type, "description": s.description or s.id,
+                "type_label": services.SENSOR_TYPES.get(s.type, (s.type,))[0],
+                "limits": (
+                    f"Límites {_fmt(s.threshold_low)} – {_fmt(s.threshold_high)} {s.unit}"
+                    if s.threshold_low is not None or s.threshold_high is not None
+                    else "Sin límites de alerta"
+                ),
+            }
+            for s in sensors
+        ]
+
+    @rx.event
+    async def open_sensors(self):
+        if not self.is_tecnico:
+            return
+        self.sensor_error, self.sensor_delete_id = "", ""
+        await self._load_sensors_list()
+        self.sensors_open = True
+
+    @rx.event
+    def set_sensors_open(self, value: bool):
+        self.sensors_open = value
+
+    @rx.event
+    def set_new_sensor_type(self, value: str):
+        self.new_sensor_type = value
+
+    @rx.event
+    async def add_sensor(self, form_data: dict):
+        """Añade un sensor al invernadero que se está viendo."""
+        if not self.is_tecnico:  # también se comprueba aquí, no solo ocultando el botón
+            return
+        try:
+            async with Session() as session:
+                sensor = await services.create_sensor(
+                    session, int(self.parcel_id), self.new_sensor_type, form_data.get("description", "")
+                )
+        except ValueError as e:
+            self.sensor_error = str(e)
+            return
+        self.sensor_error = ""
+        await self._load_sensors_list()
+        await self.refresh()
+        return [rx.set_value("new_sensor_description", ""),
+                rx.toast.success(f"Sensor {sensor.id} añadido. Recibirá datos en cuanto envíe lecturas.")]
+
+    @rx.event
+    def ask_delete_sensor(self, sensor_id: str):
+        for s in self.sensors_list:
+            if s["id"] == sensor_id:
+                self.sensor_delete_id, self.sensor_delete_name = sensor_id, s["description"]
+
+    @rx.event
+    def cancel_delete_sensor(self):
+        self.sensor_delete_id = ""
+
+    @rx.event
+    async def confirm_delete_sensor(self):
+        if not self.is_tecnico or not self.sensor_delete_id:
+            return
+        async with Session() as session:
+            await services.delete_sensor(session, self.sensor_delete_id)
+        name = self.sensor_delete_name
+        self.sensor_delete_id = ""
+        await self._load_sensors_list()
+        await self.refresh()
+        return rx.toast.success(f"Sensor «{name}» borrado")
 
     # ---------- Umbrales (solo técnico) ----------
 
