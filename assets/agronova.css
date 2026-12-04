@@ -51,6 +51,16 @@
   --nv-suelo-suave: #ecfdf5;
   --nv-luz: #f59e0b;
   --nv-luz-suave: #fffbeb;
+  --nv-co2: #7c3aed;
+  --nv-co2-suave: #f5f3ff;
+  --nv-tierra: #a16207;
+  --nv-tierra-suave: #fdf6ec;
+  --nv-sales: #0891b2;
+  --nv-sales-suave: #ecfeff;
+  --nv-hoja: #0d9488;
+  --nv-hoja-suave: #f0fdfa;
+  --nv-viento: #64748b;
+  --nv-viento-suave: #f1f5f9;
   --nv-medio: #b45309;         /* riesgo medio: ámbar oscuro, legible sobre fondo claro */
 
   --nv-peligro: #e11d48;      /* valor demasiado alto */
@@ -91,6 +101,16 @@
   --nv-suelo-suave: #0f3328;
   --nv-luz: #fbbf24;
   --nv-luz-suave: #3a2d0e;
+  --nv-co2: #a78bfa;
+  --nv-co2-suave: #261d45;
+  --nv-tierra: #d6a35c;
+  --nv-tierra-suave: #33260f;
+  --nv-sales: #22d3ee;
+  --nv-sales-suave: #0d3240;
+  --nv-hoja: #2dd4bf;
+  --nv-hoja-suave: #0d3330;
+  --nv-viento: #94a3b8;
+  --nv-viento-suave: #1e293b;
   --nv-medio: #fbbf24;
 
   --nv-peligro: #fb7185;

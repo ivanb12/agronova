@@ -37,7 +37,7 @@ Si sobra tiempo, borrar el campo de prueba desde el mapa (icono de papelera).
 
 ## Plan B
 
-- **Sin internet:** la app funciona igual; la letra y las fotos van dentro del proyecto. El mapa sale con una cuadrícula y un aviso en vez del satélite, pero se puede dibujar igual. Si queremos enseñar el satélite, usar la diapositiva 6 de la presentación.
+- **Sin internet:** la app funciona igual; la letra y las fotos van dentro del proyecto. El mapa sale con una cuadrícula y un aviso en vez del satélite, pero se puede dibujar igual. Si queremos enseñar el satélite, usar la diapositiva 9 de la presentación.
 - **La web no responde:** cerrar la ventana de `iniciar.bat` con Ctrl+C y volver a lanzarlo.
 - **No hay alertas sin revisar:** el panel de El Soto o el historial de *Revisadas recientemente* sirven para explicar cómo son.
 

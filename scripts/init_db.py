@@ -116,6 +116,32 @@ def generar_historico(session: Session, sensores: list[Sensor]) -> int:
     return total
 
 
+def anadir_sensores_que_faltan(session: Session) -> list[Sensor]:
+    """Da de alta en una base de datos antigua los sensores de ejemplo nuevos, con su histórico.
+
+    Así, al actualizar Agronova, los campos de ejemplo reciben los sensores nuevos (CO₂,
+    suelo, conductividad...) sin perder lo que ya había. Solo en los campos de ejemplo
+    que siguen existiendo.
+    """
+    existentes = {sid for (sid,) in session.query(Sensor.id)}
+    campos = {pid for (pid,) in session.query(Parcel.id)}
+    nuevos = []
+    for sid, parcela, tipo, unidad, desc, low, high in SENSORES:
+        if sid in existentes or parcela not in campos:
+            continue
+        s = Sensor(id=sid, parcel_id=parcela, type=tipo, unit=unidad,
+                   description=desc, threshold_low=low, threshold_high=high)
+        session.add(s)
+        nuevos.append(s)
+    if nuevos:
+        session.flush()
+        total = generar_historico(session, nuevos)
+        session.commit()
+        print(f"Sensores nuevos en los campos de ejemplo: {', '.join(s.id for s in nuevos)} "
+              f"({total} lecturas de los últimos {DIAS_HISTORICO} días).")
+    return nuevos
+
+
 def main(reset: bool = False) -> None:
     if reset:
         Base.metadata.drop_all(sync_engine)
@@ -125,7 +151,9 @@ def main(reset: bool = False) -> None:
         crear_usuarios(session)
 
         if session.get(Parcel, 1):
-            print("La base de datos ya tiene datos. Usa --reset para regenerarla.")
+            nuevos = anadir_sensores_que_faltan(session)
+            if not nuevos:
+                print("La base de datos ya tiene datos. Usa --reset para regenerarla.")
             return
 
         for p in PARCELAS:

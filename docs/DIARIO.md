@@ -170,3 +170,21 @@ Añadid una entrada cada vez que terminéis algo importante.
   una línea pequeña.
 - La gráfica ocupa toda la fila. El eje siempre incluye el mínimo y el máximo del sensor, que se marcan
   con una línea discontinua.
+
+## 04/12/2026 · Más sensores (rama `feature/presentacion-v2`)
+
+- Cinco tipos de sensor nuevos, que se pueden dar de alta desde el botón «Sensores»:
+  - **CO₂** (ppm): en invierno, con el invernadero cerrado, baja de día y la planta crece menos.
+  - **Temperatura del suelo**: el tomate quiere las raíces por encima de ~12 ºC.
+  - **Conductividad eléctrica (CE)**: las sales del abonado. Sube cuando se seca el suelo, así
+    que también avisa de un fallo de riego.
+  - **Mojado de hoja**: no da alertas; hace más fino el riesgo de botritis y mildiu.
+  - **Viento** en una estación exterior: con más de 45 km/h peligra el plástico.
+- Los dos invernaderos de ejemplo los traen. Una base de datos antigua los recibe al arrancar,
+  con su histórico, sin perder nada.
+- El panel ordena las tarjetas (primero aire, suelo y luz) y caben 5 por fila en el ordenador.
+- **Problema:** las alertas decían «Viento alta». **Solución:** cada tipo sabe si su nombre es
+  masculino o femenino.
+- Los límites de los sensores nuevos son orientativos: **pendiente de revisar con agraria**.
+- 10 pruebas nuevas (70 en total).
+

@@ -10,7 +10,7 @@
 }
 
 section {
-  padding: 128px;
+  padding: 112px 128px 168px;
   font-family: 'Plus Jakarta Sans', Arial, sans-serif;
   background: var(--papel);
   color: var(--tinta);
@@ -67,3 +67,30 @@ table.guion td.min { color: var(--naranja); font-weight: 800; white-space: nowra
 .entra-3 { animation: subir 0.6s ease-out 0.3s both; }
 .entra-4 { animation: subir 0.6s ease-out 0.45s both; }
 .funde { animation: aparecer 0.8s ease-out 0.2s both; }
+
+/* Versión 2: cuerpo centrado en vertical y pie con número */
+.cuerpo { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.pie { position: absolute; left: 128px; bottom: 64px; width: 1664px; display: flex; justify-content: space-between; font-size: 24px; font-weight: 600; color: #8A988F; }
+section.oscura .pie { color: #7FA38C; }
+section.naranja .pie { color: #5A3A0E; }
+.paso-num { width: 56px; height: 56px; border-radius: 16px; background: var(--verde); color: var(--papel); display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; margin-bottom: 24px; }
+.banda { padding: 36px 44px; border-radius: 28px; background: var(--verde-noche); }
+.banda .texto { color: var(--papel); }
+.movil { height: 600px; width: 285px; object-fit: contain; }
+
+/* Ejemplo de riesgo de enfermedades */
+.riesgo { display: flex; align-items: center; gap: 32px; padding: 24px 32px; border-radius: 24px; background: rgba(246, 248, 244, 0.07); border: 2px solid rgba(246, 248, 244, 0.16); }
+.riesgo .horas { font-size: 44px; font-weight: 800; line-height: 1; min-width: 112px; margin: 0; }
+.riesgo .horas span { display: block; font-size: 24px; font-weight: 600; color: var(--gris-noche); margin-top: 6px; }
+.riesgo h3 { margin: 0 0 6px; }
+.nivel { font-size: 24px; font-weight: 800; padding: 8px 20px; border-radius: 999px; white-space: nowrap; color: var(--tinta); }
+.riesgo.alto { border-left: 10px solid #F08A12; } .riesgo.alto .horas { color: #F08A12; } .riesgo.alto .nivel { background: #F08A12; }
+.riesgo.medio { border-left: 10px solid #F2C94C; } .riesgo.medio .horas { color: #F2C94C; } .riesgo.medio .nivel { background: #F2C94C; }
+.riesgo.bajo { border-left: 10px solid #7FD39B; } .riesgo.bajo .horas { color: #7FD39B; } .riesgo.bajo .nivel { background: #7FD39B; }
+
+/* Diapositiva de los sensores */
+.sensor-col { display: flex; flex-direction: column; gap: 28px; }
+.sensor-col .grupo { font-size: 24px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--verde); margin: 0; }
+.sensor { display: flex; gap: 20px; align-items: center; }
+.sensor .icono-caja { width: 64px; height: 64px; border-radius: 18px; margin: 0; flex-shrink: 0; }
+.sensor h3 { margin: 0 0 4px; }

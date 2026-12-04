@@ -43,6 +43,12 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 - 🌱 **Catálogo de cultivos**: 273 cultivos en 18 categorías, con especial atención a los subtropicales de la Costa Tropical. Tiene buscador (sin importar las tildes) y filtros por categoría, y una foto real de Wikimedia Commons para cada uno guardadas en el proyecto, así que no hace falta internet. Si un cultivo no está, se **crea** con su foto. Créditos de las fotos en [docs/CREDITOS_IMAGENES.md](docs/CREDITOS_IMAGENES.md).
 - 🪴 **Cultivos plantados en cada campo**: se eligen del catálogo con su fecha de siembra, variedad y notas, y el panel muestra cuántos días llevan plantados.
 - 🏠 **Tipo de campo**: invernadero, túnel, malla o umbráculo, aire libre de regadío, aire libre de secano o vivero. El simulador lo tiene en cuenta: dentro del plástico hace más calor que fuera, la malla da sombra y en secano el suelo está más seco.
+- 📡 **9 tipos de sensor**: temperatura, humedad ambiente, humedad del suelo y luz, y además:
+  - **CO₂**: avisa cuando falta para la fotosíntesis (invernadero cerrado en invierno).
+  - **Temperatura del suelo**: con el suelo frío las raíces absorben mal.
+  - **Conductividad eléctrica (CE)**: las sales del abonado; sube cuando el suelo se seca o falla el riego.
+  - **Mojado de hoja**: afina el riesgo de botritis y mildiu.
+  - **Viento** en la estación exterior: aviso para cerrar ventanas y revisar el plástico.
 - 📊 **Resumen de 24 h**: valor actual, mínimo, media y máximo de cada sensor.
 - 🗺️ **Mapa interactivo de campos**: vista satélite, dibuja el contorno de cada campo con el ratón (o el dedo en el móvil). La superficie en hectáreas se calcula sola, y puedes editar el contorno o borrar el campo. Cada campo se colorea según su estado: verde si está bien, rojo si tiene alertas y gris si no tiene sensores.
 - 📊 **Panel en tiempo real**: último valor de cada sensor, que se actualiza cada 5 segundos.
@@ -177,6 +183,15 @@ igual que si llegaran de sensores reales. El modelo funciona en tres pasos:
    - Chauchina (lechuga): cada dos días a las 11:00.
    - La humedad del suelo sube con cada riego y luego baja poco a poco. Algún día falla el riego.
 
+4. **Los otros sensores** salen de lo anterior:
+   - **CO₂**: unas 420 ppm fuera. De noche las plantas respiran y sube (~550 ppm); de día lo gastan
+     y baja, sobre todo con las ventanas cerradas (~320 ppm).
+   - **Temperatura del suelo**: la media del aire del último día, con poca oscilación y retraso.
+   - **Conductividad (CE)**: el abonado se da con el riego; al secarse el suelo las sales se
+     concentran y la CE sube.
+   - **Mojado de hoja**: la hoja se moja cuando la humedad pasa de ~88 %.
+   - **Viento**: cada día tiene el suyo, más fuerte por la tarde; algún día hay temporal.
+
 A cada valor se le suma el pequeño error de medida de un sensor real. Una zona nueva del mapa se
 clasifica como costa si está por debajo de 36,85° de latitud y como Vega si está por encima.
 
@@ -184,6 +199,9 @@ Las alertas se crean una por episodio, no una por lectura. Por ejemplo, una noch
 tomate baja de 10 °C genera una sola alerta.
 
 Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
+
+Si ya tenías una base de datos de una versión anterior, `python scripts/init_db.py` (o `iniciar.bat`)
+añade los sensores de ejemplo nuevos a los dos invernaderos, con su histórico, sin borrar nada.
 
 ## API REST
 

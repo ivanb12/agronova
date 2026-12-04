@@ -83,12 +83,13 @@ def main() -> None:
         return
 
     # 1) Base de datos
+    # Si no existe, la crea; si existe, solo añade lo nuevo (usuarios o sensores de ejemplo)
     if "--reset" in sys.argv or not (RAIZ / "agronova.db").exists():
         print("Creando la base de datos con datos de ejemplo...")
-        argumentos = [sys.executable, "scripts/init_db.py"]
-        if "--reset" in sys.argv:
-            argumentos.append("--reset")
-        subprocess.run(argumentos, check=True)
+    argumentos = [sys.executable, "scripts/init_db.py"]
+    if "--reset" in sys.argv:
+        argumentos.append("--reset")
+    subprocess.run(argumentos, check=True)
 
     # 2) Web (frontend + backend + API)
     print("Arrancando la web (la primera vez tarda unos minutos)...")
