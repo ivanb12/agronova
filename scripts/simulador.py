@@ -77,7 +77,20 @@ def main() -> None:
             print(f"  - {c}")
         print(f"Enviando a {args.url} cada {args.intervalo} s (Ctrl+C para parar)\n")
 
+        ultima_carga = time.monotonic()
         while True:
+            # Cada minuto vuelve a preguntar qué sensores hay: así los que se den de
+            # alta desde la web empiezan a recibir datos sin reiniciar el simulador.
+            if time.monotonic() - ultima_carga > 60:
+                try:
+                    nuevos = cargar_sensores(client)
+                    añadidos = {s["id"] for s in nuevos} - {s["id"] for s in sensores}
+                    if añadidos:
+                        print(f"Sensores nuevos: {', '.join(sorted(añadidos))}")
+                    sensores = nuevos or sensores
+                except httpx.HTTPError:
+                    pass
+                ultima_carga = time.monotonic()
             ahora = datetime.now(timezone.utc)
             momento = ahora.replace(tzinfo=None)
             claves = {(s["zona"], s["tipo_campo"]) for s in sensores}
