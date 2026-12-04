@@ -12,16 +12,16 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 últimas horas y recibe una alerta cuando un valor se sale del rango configurado.
 
 <p align="center">
-  <img src="docs/img/usuarios.jpg" alt="Gestor de usuarios" width="70%">
+  <img src="docs/img/usuarios.jpg" alt="Gestor de usuarios" width="100%">
 </p>
 <p align="center">
-  <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="70%">
+  <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="100%">
 </p>
 <p align="center">
-  <img src="docs/img/dark_gui.png" alt="Diseño oscuro de la web" width="70%">
+  <img src="docs/img/dark_gui.png" alt="Diseño oscuro de la web" width="100%">
 </p>
 <p align="center">
-  <img src="docs/img/dark_gui2.png" alt="Diseño oscuro de la web 2" width="70%">
+  <img src="docs/img/dark_gui2.png" alt="Diseño oscuro de la web 2" width="100%">
 </p>
 <p align="center">
   <img src="docs/img/login_phone.png" alt="Login en versión móvil" width="240">
