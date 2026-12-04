@@ -196,3 +196,31 @@ def test_no_repite_alertas_pendientes(client):
                     json={"value": 99, "timestamp": f"2030-02-01T10:0{minuto}:00Z"})
     alertas = client.get("/api/dashboard?parcel_id=2").json()["alerts"]
     assert len([a for a in alertas if a["sensor_id"] == "hs002" and a["type"] == "HIGH"]) == 1
+
+
+# ---------- Alta y baja de sensores ----------
+
+
+def test_alta_cambio_y_baja_de_sensor(client):
+    tecnico = _token(client, "tecnico", "tecnico123")
+    agricultor = _token(client, "agricultor", "agricultor123")
+    nuevo = {"type": "humedad_suelo", "description": "Suelo sector norte"}
+    assert client.post("/api/parcels/1/sensors", json=nuevo, headers=agricultor).status_code == 403
+    r = client.post("/api/parcels/1/sensors", json=nuevo, headers=tecnico)
+    assert r.status_code == 201
+    sensor = r.json()
+    assert sensor["id"].startswith("hs") and sensor["unit"] == "%"
+    assert sensor["threshold_low"] == 18.0  # límites típicos del tipo
+    # Recibe datos como cualquier otro
+    assert client.post(f"/api/sensors/{sensor['id']}/data", json={"value": 25}).status_code == 201
+    r = client.put(f"/api/sensors/{sensor['id']}", json={"description": "Suelo norte"}, headers=tecnico)
+    assert r.json()["description"] == "Suelo norte"
+    assert client.delete(f"/api/sensors/{sensor['id']}", headers=tecnico).status_code == 200
+    ids = [s["id"] for s in client.get("/api/parcels/1/sensors").json()]
+    assert sensor["id"] not in ids
+
+
+def test_sensor_tipo_no_valido(client):
+    tecnico = _token(client, "tecnico", "tecnico123")
+    r = client.post("/api/parcels/1/sensors", json={"type": "ph"}, headers=tecnico)
+    assert r.status_code == 400

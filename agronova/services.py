@@ -622,3 +622,68 @@ async def remove_planting(session: AsyncSession, planting_id: int) -> None:
     await session.flush()
     await _sync_parcel_crop(session, parcel_id)
     await session.commit()
+
+
+# ---------- Sensores: alta, cambios y baja ----------
+
+# Tipos de sensor: (nombre, unidad, prefijo del id, límites por defecto)
+SENSOR_TYPES = {
+    "temperatura": ("Temperatura", "ºC", "t", (5.0, 35.0)),
+    "humedad_suelo": ("Humedad del suelo", "%", "hs", (18.0, 40.0)),
+    "humedad_ambiental": ("Humedad ambiente", "%", "ha", (35.0, 95.0)),
+    "luminosidad": ("Luminosidad", "lx", "l", (None, None)),
+}
+
+
+async def _next_sensor_id(session: AsyncSession, prefix: str) -> str:
+    """Siguiente id libre con ese prefijo: t001, t002... (los de ejemplo ya usan 001 y 002)."""
+    ids = (await session.scalars(select(Sensor.id).where(Sensor.id.like(f"{prefix}%")))).all()
+    numbers = [int(i[len(prefix):]) for i in ids if i[len(prefix):].isdigit()]
+    return f"{prefix}{max(numbers, default=0) + 1:03d}"
+
+
+async def create_sensor(
+    session: AsyncSession, parcel_id: int, sensor_type: str, description: str = "",
+    low: float | None = None, high: float | None = None, use_defaults: bool = True,
+) -> Sensor:
+    """Da de alta un sensor en un campo. El id se genera solo (p. ej. «hs003»)."""
+    if sensor_type not in SENSOR_TYPES:
+        raise ValueError("Tipo de sensor no válido")
+    if await session.get(Parcel, parcel_id) is None:
+        raise ValueError("Campo no encontrado")
+    name, unit, prefix, (def_low, def_high) = SENSOR_TYPES[sensor_type]
+    if use_defaults and low is None and high is None:
+        low, high = def_low, def_high
+    if low is not None and high is not None and low >= high:
+        raise ValueError("El mínimo tiene que ser menor que el máximo")
+    sensor = Sensor(
+        id=await _next_sensor_id(session, prefix), parcel_id=parcel_id, type=sensor_type, unit=unit,
+        description=description.strip()[:200] or name, threshold_low=low, threshold_high=high,
+    )
+    session.add(sensor)
+    await session.commit()
+    return sensor
+
+
+async def rename_sensor(session: AsyncSession, sensor_id: str, description: str) -> Sensor:
+    sensor = await session.get(Sensor, sensor_id)
+    if sensor is None:
+        raise ValueError("Sensor no encontrado")
+    if not description.strip():
+        raise ValueError("Escribe un nombre para el sensor")
+    sensor.description = description.strip()[:200]
+    await session.commit()
+    return sensor
+
+
+async def delete_sensor(session: AsyncSession, sensor_id: str) -> None:
+    """Borra un sensor con todas sus lecturas y alertas (no se puede deshacer)."""
+    from sqlalchemy import delete
+
+    sensor = await session.get(Sensor, sensor_id)
+    if sensor is None:
+        raise ValueError("Sensor no encontrado")
+    await session.execute(delete(SensorData).where(SensorData.sensor_id == sensor_id))
+    await session.execute(delete(Alert).where(Alert.sensor_id == sensor_id))
+    await session.delete(sensor)
+    await session.commit()

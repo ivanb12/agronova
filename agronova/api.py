@@ -366,3 +366,55 @@ async def delete_planting(planting_id: int, user: dict = Depends(current_user)):
         except ValueError as e:
             raise HTTPException(404, str(e)) from e
         return {"ok": True}
+
+
+# ---------- Alta y baja de sensores (técnico o administrador) ----------
+
+
+class SensorIn(BaseModel):
+    type: str = Field(examples=["humedad_suelo"],
+                      description="temperatura, humedad_suelo, humedad_ambiental o luminosidad")
+    description: str = Field(default="", examples=["Humedad suelo sector 2"])
+    threshold_low: float | None = None
+    threshold_high: float | None = None
+
+
+class SensorNameIn(BaseModel):
+    description: str
+
+
+@api.post("/api/parcels/{parcel_id}/sensors", status_code=201)
+async def post_sensor(parcel_id: int, data: SensorIn, user: dict = Depends(require_tecnico)):
+    """Da de alta un sensor en un campo. Sin límites se usan los típicos de ese tipo."""
+    async with Session() as session:
+        try:
+            sensor = await services.create_sensor(
+                session, parcel_id, data.type, data.description, data.threshold_low, data.threshold_high
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"id": sensor.id, "type": sensor.type, "unit": sensor.unit,
+                "description": sensor.description, "threshold_low": sensor.threshold_low,
+                "threshold_high": sensor.threshold_high}
+
+
+@api.put("/api/sensors/{sensor_id}")
+async def put_sensor(sensor_id: str, data: SensorNameIn, user: dict = Depends(require_tecnico)):
+    """Cambia el nombre de un sensor."""
+    async with Session() as session:
+        try:
+            sensor = await services.rename_sensor(session, sensor_id, data.description)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"id": sensor.id, "description": sensor.description}
+
+
+@api.delete("/api/sensors/{sensor_id}")
+async def delete_sensor(sensor_id: str, user: dict = Depends(require_tecnico)):
+    """Borra un sensor con sus lecturas y alertas."""
+    async with Session() as session:
+        try:
+            await services.delete_sensor(session, sensor_id)
+        except ValueError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"ok": True}
