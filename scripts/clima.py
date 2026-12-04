@@ -25,6 +25,16 @@ El modelo trabaja en tres pasos:
 3. RIEGO por goteo: la humedad del suelo sube con cada riego y luego baja poco a poco.
    Algún día (3 %) falla el riego, lo que puede provocar una alerta de suelo seco.
 
+4. Otros sensores:
+   - CO₂: de noche las plantas respiran y sube; de día lo gastan en la fotosíntesis y baja,
+     sobre todo con las ventanas cerradas en invierno. Fuera hay unas 420 ppm.
+   - Temperatura del suelo: sigue a la del aire, pero más suave y con unas horas de retraso.
+   - Conductividad eléctrica (CE): el abonado se da con el riego; al secarse el suelo las
+     sales se concentran y la CE sube (si falla el riego, bastante).
+   - Mojado de hoja: la hoja se moja cuando la humedad pasa de ~90 % (condensación).
+   - Viento exterior: cada día tiene su viento, más fuerte por la tarde; algún día hay
+     temporal (levante en la costa, poniente en la vega).
+
 Los números son aproximados (climatología de AEMET de Motril y del aeropuerto de
 Granada, y valores típicos de invernaderos del sureste). Conviene que los compañeros
 de agraria los revisen.
@@ -185,12 +195,22 @@ def transmision_luz(mes: int) -> float:
     return 0.45 if 5 <= mes <= 9 else 0.68
 
 
-def temperatura_interior(zona: str, momento_utc: datetime) -> float:
-    cfg = ZONAS[zona]
+def _interior_sin_ventilar(zona: str, momento_utc: datetime) -> float:
+    """Temperatura que habría dentro con todo cerrado."""
     fuera = temperatura_exterior(zona, momento_utc)
     sol = radiacion_exterior(zona, momento_utc)
     # De noche guarda algo de calor; de día el sol lo calienta (efecto invernadero)
-    dentro = fuera + max(cfg["calor_noche"], 2.2 * sol / 100)
+    return fuera + max(ZONAS[zona]["calor_noche"], 2.2 * sol / 100)
+
+
+def ventanas_abiertas(zona: str, momento_utc: datetime) -> float:
+    """Cuánto se ventila (0 = cerrado, 1 = todo abierto): se abre a partir de ~22 ºC."""
+    return min(1.0, max(0.0, (_interior_sin_ventilar(zona, momento_utc) - 22) / 8))
+
+
+def temperatura_interior(zona: str, momento_utc: datetime) -> float:
+    cfg = ZONAS[zona]
+    dentro = _interior_sin_ventilar(zona, momento_utc)
     if dentro > 25:                           # se abren las ventanas
         dentro = 25 + (dentro - 25) * 0.35
     if cfg["calefaccion"] is not None and dentro < cfg["calefaccion"]:
@@ -231,11 +251,85 @@ def humedad_suelo(zona: str, momento_utc: datetime) -> float:
     return cfg["suelo_seco"] - 3  # varios días sin regar: se seca de más
 
 
+# ---------------------------------------------------------------- otros sensores
+
+CO2_EXTERIOR = 420.0  # ppm
+# Cuánto se nota el cultivo en el CO₂ según lo cerrado que está el campo
+EFECTO_CO2 = {"invernadero": 1.0, "vivero": 1.0, "tunel": 0.4, "malla": 0.1}
+CE_ABONADO = {"costa": 2.3, "vega": 1.7}  # dS/m justo después de regar con abono
+
+
+def co2(zona: str, momento_utc: datetime, tipo_campo: str = "invernadero") -> float:
+    """CO₂ en ppm: sube de noche (respiración) y baja de día (fotosíntesis) si está cerrado."""
+    sol = radiacion_exterior(zona, momento_utc)
+    respiracion = 130 * (1 - min(sol / 150, 1))
+    fotosintesis = 120 * min(sol / 450, 1)
+    cerrado = 1 - 0.8 * ventanas_abiertas(zona, momento_utc)
+    efecto = EFECTO_CO2.get(tipo_campo, 0.08)
+    return CO2_EXTERIOR + (respiracion - fotosintesis) * cerrado * efecto
+
+
+def temperatura_suelo(zona: str, momento_utc: datetime, tipo_campo: str = "invernadero") -> float:
+    """A 10 cm: la media del aire del último día, con poca oscilación y 3 h de retraso."""
+    def aire(m: datetime) -> float:
+        return _temperatura_campo(zona, m, tipo_campo)
+    media = sum(aire(momento_utc - timedelta(hours=h)) for h in range(0, 24, 3)) / 8
+    return media + 0.3 * (aire(momento_utc - timedelta(hours=3)) - media)
+
+
+def conductividad(zona: str, momento_utc: datetime, suelo: float, tipo_campo: str) -> float:
+    """CE (dS/m) del suelo: al secarse, las sales del abonado se concentran."""
+    if tipo_campo == "aire_libre_secano":
+        return 0.5 * (15 / max(suelo, 5)) ** 0.5  # sin riego ni abonado: pocas sales
+    return CE_ABONADO[zona] * (ZONAS[zona]["suelo_lleno"] / max(suelo, 5)) ** 0.9
+
+
+def mojado_hoja(humedad: float) -> float:
+    """% de la hoja mojada: empieza a mojarse por encima de ~88 % de humedad."""
+    return min(100.0, max(0.0, (humedad - 88) / 7 * 100))
+
+
+def viento(zona: str, momento_utc: datetime) -> float:
+    """Viento exterior (km/h): el de cada día, más fuerte por la tarde."""
+    dia = _solar(momento_utc).date()
+    rnd = random.Random(f"viento-{zona}-{dia.isoformat()}")
+    base = rnd.uniform(4, 14) + (3 if zona == "costa" else 0)
+    if rnd.random() < 0.06:  # día de temporal
+        base = rnd.uniform(28, 38)
+    h = _hora_solar(momento_utc)
+    return base * (0.55 + 0.75 * max(0.0, math.sin(math.pi * (h - 9) / 12)))
+
+
 # ---------------------------------------------------------------- lo que miden los sensores
 
 
+def _temperatura_campo(zona: str, momento_utc: datetime, tipo_campo: str) -> float:
+    """Temperatura del aire donde está el sensor, según el tipo de campo."""
+    if tipo_campo in ("invernadero", "vivero"):
+        return temperatura_interior(zona, momento_utc)
+    fuera = temperatura_exterior(zona, momento_utc)
+    if tipo_campo == "tunel":
+        return fuera + (temperatura_interior(zona, momento_utc) - fuera) * 0.6
+    if tipo_campo == "malla":
+        return fuera + (0.8 if radiacion_exterior(zona, momento_utc) > 0 else 0.3)
+    return fuera
+
+
 def lecturas(zona: str, momento_utc: datetime, tipo_campo: str = "invernadero") -> dict[str, float]:
-    """Lo que medirían los sensores del campo (sin el error de medida).
+    """Lo que medirían todos los sensores del campo (sin el error de medida)."""
+    valores = _lecturas_basicas(zona, momento_utc, tipo_campo)
+    valores.update({
+        "co2": round(co2(zona, momento_utc, tipo_campo), 0),
+        "temperatura_suelo": round(temperatura_suelo(zona, momento_utc, tipo_campo), 2),
+        "conductividad": round(conductividad(zona, momento_utc, valores["humedad_suelo"], tipo_campo), 2),
+        "mojado_hoja": round(mojado_hoja(valores["humedad_ambiental"]), 0),
+        "viento": round(viento(zona, momento_utc), 1),
+    })
+    return valores
+
+
+def _lecturas_basicas(zona: str, momento_utc: datetime, tipo_campo: str) -> dict[str, float]:
+    """Temperatura, humedades y luz del campo (sin el error de medida).
 
     - invernadero / vivero: dentro del plástico (modelo completo de arriba).
     - tunel: túnel bajo de plástico, a medio camino entre invernadero y aire libre.

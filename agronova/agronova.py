@@ -58,6 +58,11 @@ def sensor_icon(sensor_type, size: int = 18) -> rx.Component:
         ("humedad_suelo", rx.icon("sprout", size=size)),
         ("humedad_ambiental", rx.icon("droplets", size=size)),
         ("luminosidad", rx.icon("sun", size=size)),
+        ("co2", rx.icon("cloud", size=size)),
+        ("temperatura_suelo", rx.icon("thermometer-sun", size=size)),
+        ("conductividad", rx.icon("zap", size=size)),
+        ("mojado_hoja", rx.icon("leaf", size=size)),
+        ("viento", rx.icon("wind", size=size)),
         rx.icon("activity", size=size),
     )
 
@@ -698,8 +703,7 @@ def alert_item(alert: AlertItem) -> rx.Component:
             rx.center(sensor_icon(alert.sensor_type, 16), width="32px", height="32px",
                       border_radius="9px", background=direction_soft(alert.direction),
                       color=color, flex_shrink="0"),
-            rx.text(alert.sensor_label, " ",
-                    rx.cond(alert.direction == "alto", "demasiado alta", "demasiado baja"),
+            rx.text(alert.sensor_label, " demasiado ", alert.adjective,
                     size="2", weight="bold", flex="1", min_width="0"),
             rx.text(alert.when, size="1", white_space="nowrap", style={"color": "var(--nv-gris)"}),
             align="center",
@@ -735,7 +739,7 @@ def alert_item(alert: AlertItem) -> rx.Component:
 def history_item(alert: AlertItem) -> rx.Component:
     return rx.hstack(
         rx.icon("circle-check", size=14, color="var(--nv-gris-claro)", flex_shrink="0"),
-        rx.text(alert.sensor_label, " ", rx.cond(alert.direction == "alto", "alta", "baja"),
+        rx.text(alert.sensor_label, " ", alert.adjective,
                 " · ", alert.when, size="1", white_space="nowrap"),
         align="center",
         spacing="1",
@@ -869,9 +873,10 @@ def risk_card() -> rx.Component:
     return rx.vstack(
         rx.box(
             rx.text("Riesgo de enfermedades", size="4", weight="bold"),
-            rx.text("Calculado con la temperatura y la humedad de las últimas 24 horas. Es "
-                    "orientativo: confírmalo mirando las plantas.", size="2",
-                    style={"color": "var(--nv-gris)"}),
+            rx.text("Calculado con la temperatura y la humedad",
+                    rx.cond(DashboardState.risk_leaf, " (y el mojado de hoja)", ""),
+                    " de las últimas 24 horas. Es orientativo: confírmalo mirando las plantas.",
+                    size="2", style={"color": "var(--nv-gris)"}),
         ),
         rx.cond(
             DashboardState.risk_available,
@@ -1145,7 +1150,11 @@ def index() -> rx.Component:
                 alerts_section(),
                 rx.grid(
                     rx.foreach(DashboardState.cards, kpi_card),
-                    columns=rx.breakpoints(initial="2", md="4"),
+                    # 2 por fila en el móvil; en pantallas grandes, tantas como quepan
+                    # (con 9 sensores salen 5 + 4)
+                    style={"grid_template_columns": [
+                        "repeat(2, minmax(0, 1fr))", "repeat(2, minmax(0, 1fr))",
+                        "repeat(auto-fit, minmax(200px, 1fr))"]},
                     spacing=rx.breakpoints(initial="3", sm="4"),
                     width="100%",
                 ),

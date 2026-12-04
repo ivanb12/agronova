@@ -109,7 +109,7 @@ def test_sin_sensores_no_hay_riesgo(client):
     campo = client.post("/api/parcels", headers=tecnico,
                         json={"name": "Vacío", "geometry": geometria}).json()
     r = client.get(f"/api/parcels/{campo['id']}/disease-risk").json()
-    assert r == {"available": False, "hours": 0.0, "risks": []}
+    assert r == {"available": False, "hours": 0.0, "risks": [], "leaf_wetness": False}
 
 
 # ---------- Series agrupadas por tramos ----------

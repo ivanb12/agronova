@@ -362,6 +362,14 @@ ADVICE = {
     ("humedad_ambiental", "LOW"): "Ambiente muy seco: valora la nebulización a mediodía.",
     ("luminosidad", "LOW"): "Poca luz: limpia el plástico o retira el blanqueo.",
     ("luminosidad", "HIGH"): "Exceso de luz: blanquea el plástico o usa malla de sombreo.",
+    ("co2", "LOW"): "Falta CO₂ y la planta crece menos: ventila un rato a mediodía para renovar el aire.",
+    ("co2", "HIGH"): "Aire cargado: ventila antes de entrar a trabajar y revisa la calefacción de gas.",
+    ("temperatura_suelo", "LOW"): "Suelo frío: las raíces absorben mal. Riega en las horas de calor y valora el acolchado.",
+    ("temperatura_suelo", "HIGH"): "Suelo muy caliente: riega más a menudo y blanquea o sombrea.",
+    ("conductividad", "HIGH"): "Demasiadas sales: riega con más agua para lavarlas y revisa el abonado.",
+    ("conductividad", "LOW"): "Faltan nutrientes: revisa el equipo de fertirrigación.",
+    ("mojado_hoja", "HIGH"): "Hojas mojadas mucho rato: ventila y no riegues por encima. Riesgo de hongos.",
+    ("viento", "HIGH"): "Viento fuerte: cierra las ventanas del lado del viento y revisa que el plástico esté bien sujeto.",
 }
 
 
@@ -659,6 +667,11 @@ SENSOR_TYPES = {
     "humedad_suelo": ("Humedad del suelo", "%", "hs", (18.0, 40.0)),
     "humedad_ambiental": ("Humedad ambiente", "%", "ha", (35.0, 95.0)),
     "luminosidad": ("Luminosidad", "lx", "l", (None, None)),
+    "co2": ("CO₂", "ppm", "co", (300.0, 1500.0)),
+    "temperatura_suelo": ("Temperatura del suelo", "ºC", "ts", (8.0, 30.0)),
+    "conductividad": ("Conductividad (CE)", "dS/m", "ce", (1.0, 3.5)),
+    "mojado_hoja": ("Mojado de hoja", "%", "mh", (None, None)),
+    "viento": ("Viento", "km/h", "v", (None, 45.0)),
 }
 
 
@@ -763,7 +776,7 @@ async def disease_risk(session: AsyncSession, parcel_id: int, hours: int = 24) -
     sensores = {s.type: s for s in await list_sensors(session, parcel_id)}
     temp, hum = sensores.get("temperatura"), sensores.get("humedad_ambiental")
     if temp is None or hum is None:
-        return {"available": False, "hours": 0.0, "risks": []}
+        return {"available": False, "hours": 0.0, "risks": [], "leaf_wetness": False}
     desde = utcnow() - timedelta(hours=hours)
 
     def por_tramo(puntos: list[Punto]) -> dict[int, float]:
@@ -771,11 +784,15 @@ async def disease_risk(session: AsyncSession, parcel_id: int, hours: int = 24) -
 
     t = por_tramo(await series(session, temp.id, desde, TRAMO_RIESGO))
     h = por_tramo(await series(session, hum.id, desde, TRAMO_RIESGO))
-    pares = [(t[k], h[k]) for k in sorted(t.keys() & h.keys())]
+    # Con sensor de mojado de hoja el cálculo es más fino (ver agronomia.humedad_efectiva)
+    hoja = sensores.get("mojado_hoja")
+    m = por_tramo(await series(session, hoja.id, desde, TRAMO_RIESGO)) if hoja else {}
+    pares = [(t[k], agronomia.humedad_efectiva(h[k], m.get(k))) for k in sorted(t.keys() & h.keys())]
     cultivos = [c.name for _, c in await list_plantings(session, parcel_id)]
     horas_tramo = TRAMO_RIESGO / 3600
     return {
         "available": bool(pares),
         "hours": len(pares) * horas_tramo,
+        "leaf_wetness": hoja is not None,
         "risks": agronomia.riesgo_enfermedades(pares, horas_tramo, list(dict.fromkeys(cultivos))),
     }

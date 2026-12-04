@@ -373,7 +373,8 @@ async def delete_planting(planting_id: int, user: dict = Depends(current_user)):
 
 class SensorIn(BaseModel):
     type: str = Field(examples=["humedad_suelo"],
-                      description="temperatura, humedad_suelo, humedad_ambiental o luminosidad")
+                      description="temperatura, humedad_suelo, humedad_ambiental, luminosidad, co2, "
+                                  "temperatura_suelo, conductividad, mojado_hoja o viento")
     description: str = Field(default="", examples=["Humedad suelo sector 2"])
     threshold_low: float | None = None
     threshold_high: float | None = None

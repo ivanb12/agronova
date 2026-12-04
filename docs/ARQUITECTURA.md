@@ -80,6 +80,10 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
      ventilación por encima de 25 °C, calor retenido de noche, calefacción antiheladas en la Vega
      y humedad por la transpiración del cultivo.
   3. El riego por goteo.
+  4. Los sensores que dependen de los anteriores: CO₂ (respiración de noche, fotosíntesis de
+     día, menos efecto con las ventanas abiertas), temperatura del suelo (media del aire del
+     último día), conductividad (las sales se concentran al secarse el suelo), mojado de hoja
+     (a partir de ~88 % de humedad) y viento exterior (uno por día, con algún temporal).
 - El **mismo instante da siempre el mismo valor** (es determinista), así que el histórico de
   `init_db.py` y el simulador en directo encajan sin saltos. El error de medida se añade aparte
   (`sensores.con_ruido`).
@@ -90,6 +94,17 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 - `tests/test_clima.py` comprueba que los datos son creíbles: en diciembre Motril no hiela, la
   Vega es más fría en invierno y más calurosa en verano, dentro hace más calor que fuera, el riego
   sube la humedad del suelo, etc.
+
+## Tipos de sensor
+
+- Están en `services.SENSOR_TYPES` (nombre, unidad, prefijo del id y límites por defecto). Para
+  añadir uno hay que tocar también `state.py` (nombre corto, escala, color y orden de la
+  tarjeta), el icono en `agronova.py`, el consejo de sus alertas (`services.ADVICE`) y el modelo
+  de `clima.lecturas`. `tests/test_sensores_nuevos.py` comprueba que no falte nada.
+- El **mojado de hoja** no tiene alertas propias: si el campo lo tiene, el riesgo de botritis y
+  mildiu cuenta la hoja mojada como humedad de 90 % (`agronomia.humedad_efectiva`).
+- `init_db.py` sin `--reset` da de alta en una base de datos antigua los sensores de ejemplo
+  que falten, con 7 días de histórico. `iniciar.py` lo ejecuta siempre al arrancar.
 
 ## Diseño de la interfaz
 

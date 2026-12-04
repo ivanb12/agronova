@@ -57,11 +57,31 @@ SENSORES = [
     ("hs002", 2, "humedad_suelo", "%", "Humedad suelo (% vol.)", 18.0, 40.0),
     ("l002", 2, "luminosidad", "lx", "Luz interior", None, None),
     ("ha002", 2, "humedad_ambiental", "%", "Humedad interior", 35.0, 95.0),
+    # Sensores más completos (versión 2):
+    # - CO₂: por debajo de ~300 ppm la planta hace menos fotosíntesis.
+    # - Temperatura del suelo: el tomate quiere las raíces por encima de ~12-14 ºC; la
+    #   lechuga aguanta más frío.
+    # - Conductividad (CE): tomate 2-3,5 dS/m; lechuga más sensible a la sal (< 2,5).
+    # - Mojado de hoja: sin alertas; sirve para afinar el riesgo de hongos.
+    # - Viento exterior: con más de ~45 km/h peligra el plástico.
+    ("co001", 1, "co2", "ppm", "CO₂ interior", 300.0, 1500.0),
+    ("ts001", 1, "temperatura_suelo", "ºC", "Temperatura del suelo (10 cm)", 12.0, 30.0),
+    ("ce001", 1, "conductividad", "dS/m", "Conductividad del suelo", 1.5, 3.5),
+    ("mh001", 1, "mojado_hoja", "%", "Mojado de hoja", None, None),
+    ("v001", 1, "viento", "km/h", "Viento en la estación exterior", None, 45.0),
+    ("co002", 2, "co2", "ppm", "CO₂ interior", 300.0, 1500.0),
+    ("ts002", 2, "temperatura_suelo", "ºC", "Temperatura del suelo (10 cm)", 5.0, 25.0),
+    ("ce002", 2, "conductividad", "dS/m", "Conductividad del suelo", 1.0, 2.5),
+    ("v002", 2, "viento", "km/h", "Viento en la estación exterior", None, 45.0),
 ]
 
 # Pequeño error de medida de un sensor real (desviación típica) para que los datos
 # no salgan "perfectos" como los de un modelo matemático.
-RUIDO = {"temperatura": 0.15, "humedad_ambiental": 0.8, "humedad_suelo": 0.2, "luminosidad": 0.02}
+RUIDO = {"temperatura": 0.15, "humedad_ambiental": 0.8, "humedad_suelo": 0.2, "luminosidad": 0.02,
+         "co2": 6.0, "temperatura_suelo": 0.08, "conductividad": 0.03, "mojado_hoja": 0.0, "viento": 1.5}
+# Tipos que no pueden bajar de 0 y cuántos decimales llevan
+SIN_NEGATIVOS = {"co2", "conductividad", "mojado_hoja", "viento"}
+DECIMALES = {"co2": 0, "mojado_hoja": 0, "conductividad": 2}
 
 
 def con_ruido(tipo: str, valor: float) -> float:
@@ -70,9 +90,11 @@ def con_ruido(tipo: str, valor: float) -> float:
     if tipo == "luminosidad":
         return round(max(0.0, valor * (1 + random.gauss(0, sigma))), 0)
     valor = valor + random.gauss(0, sigma)
-    if tipo.startswith("humedad"):
+    if tipo.startswith("humedad") or tipo == "mojado_hoja":
         valor = min(max(valor, 0.0), 100.0)  # un porcentaje no puede salir de 0-100
-    return round(valor, 1)
+    elif tipo in SIN_NEGATIVOS:
+        valor = max(valor, 0.0)
+    return round(valor, DECIMALES.get(tipo, 1))
 
 
 # Incidencias de muestra para que el histórico tenga alertas creíbles y variadas.

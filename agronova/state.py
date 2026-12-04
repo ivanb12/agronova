@@ -20,7 +20,19 @@ TYPE_LABELS = {
     "humedad_suelo": "Humedad del suelo",
     "humedad_ambiental": "Humedad ambiente",
     "luminosidad": "Luminosidad",
+    "co2": "CO₂",
+    "temperatura_suelo": "Temp. del suelo",  # corto para que quepa en la tarjeta del móvil
+    "conductividad": "Conductividad (CE)",
+    "mojado_hoja": "Mojado de hoja",
+    "viento": "Viento",
 }
+
+# Orden de las tarjetas: primero lo básico (aire, suelo, luz) y luego lo demás
+TYPE_ORDER = ["temperatura", "humedad_ambiental", "humedad_suelo", "luminosidad",
+              "temperatura_suelo", "co2", "conductividad", "mojado_hoja", "viento"]
+
+# Tipos con nombre masculino («CO₂ alto», «viento alto»); el resto, femenino
+MASCULINE = {"co2", "mojado_hoja", "viento"}
 
 RANGES = {"6 h": 6, "24 h": 24, "48 h": 48, "7 d": 168}
 
@@ -31,6 +43,11 @@ SCALES = {
     "humedad_ambiental": (0.0, 100.0),
     "humedad_suelo": (0.0, 60.0),
     "luminosidad": (0.0, 70000.0),
+    "co2": (200.0, 1600.0),
+    "temperatura_suelo": (0.0, 40.0),
+    "conductividad": (0.0, 5.0),
+    "mojado_hoja": (0.0, 100.0),
+    "viento": (0.0, 80.0),
 }
 
 # Color de cada tipo de sensor en las gráficas (variables CSS de assets/agronova.css)
@@ -39,6 +56,11 @@ TYPE_COLORS = {
     "humedad_ambiental": "var(--nv-aire)",
     "humedad_suelo": "var(--nv-suelo)",
     "luminosidad": "var(--nv-luz)",
+    "co2": "var(--nv-co2)",
+    "temperatura_suelo": "var(--nv-tierra)",
+    "conductividad": "var(--nv-sales)",
+    "mojado_hoja": "var(--nv-hoja)",
+    "viento": "var(--nv-viento)",
 }
 
 
@@ -84,6 +106,7 @@ class AlertItem:
     sensor_type: str = ""
     direction: str = "alto"  # alto | bajo
     acknowledged: bool = False
+    adjective: str = "alta"  # alta | baja | alto | bajo, según el nombre del sensor
 
 
 def _pct(value: float, scale: tuple[float, float]) -> float:
@@ -386,6 +409,8 @@ class DashboardState(AuthState):
             risk = await services.disease_risk(session, pid)
         self._set_risk(risk)
 
+        orden = {t: i for i, t in enumerate(TYPE_ORDER)}
+        readings = sorted(readings, key=lambda r: (orden.get(r["type"], len(orden)), r["sensor_id"]))
         self.cards = [self._card(r, histories.get(r["sensor_id"], [])) for r in readings]
         labels = {c.sensor_id: c.label for c in self.cards}
         items = [
@@ -400,6 +425,8 @@ class DashboardState(AuthState):
                 sensor_type=sensor.type,
                 direction="alto" if a.type == "HIGH" else "bajo",
                 acknowledged=a.acknowledged,
+                adjective=("alt" if a.type == "HIGH" else "baj")
+                + ("o" if sensor.type in MASCULINE else "a"),
             )
             for a, sensor in alerts
         ]
@@ -511,10 +538,12 @@ class DashboardState(AuthState):
     risks: list[dict[str, str]] = []
     risk_available: bool = False
     risk_hours: str = ""
+    risk_leaf: bool = False  # el campo tiene sensor de mojado de hoja
 
     def _set_risk(self, risk: dict):
         textos = {"alto": "Riesgo alto", "medio": "Riesgo medio", "bajo": "Riesgo bajo"}
         self.risk_available = risk["available"]
+        self.risk_leaf = risk.get("leaf_wetness", False)
         self.risk_hours = _num(risk["hours"], 0) if risk["hours"] >= 10 else _num(risk["hours"])
         self.risks = [
             {

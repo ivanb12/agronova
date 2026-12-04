@@ -163,6 +163,21 @@ ENFERMEDADES = (
 )
 
 
+HOJA_MOJADA = 50  # % de mojado a partir del cual se considera que la hoja está mojada
+
+
+def humedad_efectiva(humedad: float, mojado: float | None) -> float:
+    """Con la hoja mojada los hongos germinan aunque el aire no llegue al 90 %.
+
+    Si el campo tiene sensor de mojado de hoja y marca hoja mojada, se cuenta como
+    humedad de al menos 90 % para la botritis y el mildiu (y deja de contar para el
+    oídio, al que el agua sobre la hoja no le favorece).
+    """
+    if mojado is not None and mojado >= HOJA_MOJADA:
+        return max(humedad, 90.0)
+    return humedad
+
+
 def riesgo_enfermedades(
     puntos: list[tuple[float, float]], horas_por_punto: float, cultivos: list[str]
 ) -> list[dict]:

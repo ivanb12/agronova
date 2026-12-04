@@ -147,7 +147,7 @@ def test_parcelas_incluyen_geometria_y_estado(client):
     p = client.get("/api/parcels").json()[0]
     assert p["geometry"]["type"] == "Polygon"
     assert p["area_ha"] > 0
-    assert p["n_sensors"] == 4
+    assert p["n_sensors"] == 9  # 4 básicos + CO₂, suelo, CE, mojado de hoja y viento
     assert p["status"] in ("ok", "alerta")
 
 
