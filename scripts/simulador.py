@@ -15,6 +15,9 @@ Uso (con la app arrancada con `reflex run`):
     python scripts/simulador.py --intervalo 2
     python scripts/simulador.py --anomalias 0.05    # mete valores raros para probar alertas
     python scripts/simulador.py --url http://otra-maquina:8000
+    python scripts/simulador.py --sin-rellenar      # no rellena el hueco si estuvo parado
+
+Al arrancar rellena el tiempo que ha estado parado (una lectura cada 15 min, máximo 7 días).
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ import argparse
 import random
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -46,6 +49,36 @@ def cargar_sensores(client: httpx.Client) -> list[dict]:
     return sensores
 
 
+HUECO_MAX = timedelta(days=7)
+PASO_HUECO = timedelta(minutes=15)
+
+
+def rellenar_huecos(client: httpx.Client, sensores: list[dict]) -> int:
+    """Si el simulador ha estado parado, rellena el hueco hasta ahora (máximo 7 días).
+
+    Envía una lectura cada 15 minutos con el mismo modelo de clima, así la gráfica de 24 h,
+    los mínimos y el riesgo de enfermedades tienen datos aunque el portátil haya estado apagado.
+    """
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
+    enviadas = 0
+    for s in sensores:
+        ultimas = client.get(f"/api/sensors/{s['id']}/data", params={"limit": 1}).json()
+        desde = ahora - HUECO_MAX
+        if ultimas:
+            ultima = datetime.fromisoformat(ultimas[-1]["timestamp"].replace("Z", ""))
+            desde = max(desde, ultima + PASO_HUECO)
+        momento = desde
+        while momento < ahora - PASO_HUECO / 2:
+            valor = con_ruido(s["type"], clima.lecturas(s["zona"], momento, s["tipo_campo"])[s["type"]])
+            client.post(f"/api/sensors/{s['id']}/data", json={
+                "sensor_id": s["id"], "timestamp": momento.isoformat(timespec="seconds") + "Z",
+                "type": s["type"], "value": valor, "unit": s["unit"],
+            })
+            enviadas += 1
+            momento += PASO_HUECO
+    return enviadas
+
+
 def valor_anomalo(sensor: dict) -> float | None:
     """Un valor fuera de rango para comprobar que saltan las alertas."""
     if sensor["threshold_high"] is not None:
@@ -56,11 +89,16 @@ def valor_anomalo(sensor: dict) -> float | None:
 
 
 def main() -> None:
+    # En Windows, si la salida va a un archivo (logs/simulador.log con iniciar.py), Python usa
+    # cp1252 y se caía al escribir «⚠» o «º». Con UTF-8 se puede escribir cualquier carácter.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Simulador de sensores Agronova")
     parser.add_argument("--url", default="http://localhost:8000", help="URL del backend")
     parser.add_argument("--intervalo", type=float, default=5, help="Segundos entre envíos")
     parser.add_argument("--anomalias", type=float, default=0.0,
                         help="Probabilidad (0-1) de enviar un valor fuera de rango")
+    parser.add_argument("--sin-rellenar", action="store_true",
+                        help="No rellenar el tiempo que el simulador ha estado parado")
     args = parser.parse_args()
 
     with httpx.Client(base_url=args.url, timeout=10) as client:
@@ -75,6 +113,10 @@ def main() -> None:
         print(f"{len(sensores)} sensores en {len(campos)} invernaderos:")
         for c in campos:
             print(f"  - {c}")
+        if not args.sin_rellenar:
+            print("Rellenando el tiempo que el simulador ha estado parado...", flush=True)
+            rellenas = rellenar_huecos(client, sensores)
+            print(f"  {rellenas} lecturas añadidas" if rellenas else "  No había huecos")
         print(f"Enviando a {args.url} cada {args.intervalo} s (Ctrl+C para parar)\n")
 
         ultima_carga = time.monotonic()

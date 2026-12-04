@@ -49,8 +49,11 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 - 📈 **Histórico** por sensor (6 h, 24 h, 48 h y 7 días) con gráfica.
 - 🌡️ **Datos de demostración creíbles y sin internet**: un modelo de clima propio simula los sensores **dentro de invernaderos** de la **Costa Tropical** (Carchuna, Motril) y de la **Vega de Granada** (Chauchina), con el efecto del plástico y el riego por goteo.
 - ⚠️ **Alertas** cuando un valor sale de los umbrales mínimo y máximo del sensor. Se pueden marcar como revisadas.
+- 🎯 **Límites según el cultivo**: al plantar un cultivo, el panel propone los límites de temperatura y humedad que le convienen (si hay varios cultivos, la parte en la que coinciden todos). El técnico los aplica a los sensores con un botón.
+- 🍄 **Riesgo de enfermedades**: con las horas de humedad y temperatura de las últimas 24 h, el panel avisa del riesgo de **botritis**, **mildiu** y **oídio**, y dice a qué cultivos del campo afecta y qué hacer. Los valores son orientativos y están en [`agronova/agronomia.py`](agronova/agronomia.py).
 - 🔌 **API REST** para que los sensores (o el simulador) envíen datos en JSON.
 - 📱 **Diseño responsivo**: ordenador, tableta y móvil. Tiene modo claro y oscuro.
+- 📴 **Funciona sin internet**: la tipografía y las fotos van dentro del proyecto. Solo la imagen de satélite del mapa necesita conexión; sin ella el mapa muestra una cuadrícula y un aviso, y los campos se siguen viendo y editando.
 
 ## Tecnologías
 
@@ -58,7 +61,8 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 |---|---|
 | Interfaz y lógica | Python 3.11+ con [Reflex](https://reflex.dev) |
 | API REST | FastAPI, montada dentro de Reflex |
-| Mapa | [Leaflet](https://leafletjs.com) + [Geoman](https://geoman.io) (libres), imágenes de satélite de Esri y mapa de OpenStreetMap |
+| Mapa | [Leaflet](https://leafletjs.com) + [Geoman](https://geoman.io) (libres), imágenes de satélite de Esri y mapa de OpenStreetMap (lo único que necesita internet) |
+| Tipografía | [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans), incluida en `assets/fonts/` (licencia OFL) |
 | Base de datos | SQLite (un solo fichero, `agronova.db`) con SQLAlchemy |
 | Pruebas | pytest |
 | Control de versiones | git + GitHub |
@@ -140,6 +144,10 @@ python scripts/simulador.py --intervalo 2       # más rápido
 python scripts/simulador.py --anomalias 0.05    # mete un 5 % de valores fuera de rango para ver alertas
 ```
 
+Si el simulador ha estado parado (por ejemplo, el portátil apagado por la noche), al arrancar
+rellena ese hueco con una lectura cada 15 minutos, hasta 7 días. Así la gráfica de 24 h y el riesgo
+de enfermedades siempre tienen datos. Para no rellenar: `--sin-rellenar`.
+
 #### De dónde salen los datos (sin internet)
 
 No tenemos sensores físicos, así que los datos son **ficticios pero creíbles**. Salen de un modelo
@@ -194,6 +202,9 @@ Para empezar con la base de datos limpia: `python scripts/init_db.py --reset`
 | GET | `/api/sensors/{sensor_id}/data?from=&to=&limit=` | Histórico de un sensor |
 | GET | `/api/dashboard?parcel_id=` | Último valor de cada sensor y alertas pendientes |
 | PUT | `/api/sensors/{sensor_id}/thresholds` | Cambia los umbrales 🔐 *solo técnico* |
+| GET | `/api/parcels/{id}/crop-limits` | Límites recomendados según los cultivos plantados |
+| POST | `/api/parcels/{id}/crop-limits/apply` | Aplica esos límites a los sensores del campo 🔐 *solo técnico* |
+| GET | `/api/parcels/{id}/disease-risk?hours=24` | Riesgo de botritis, mildiu y oídio |
 | POST | `/api/alerts/{id}/ack` | Marca una alerta como revisada 🔐 |
 
 🔐 = necesita la cabecera `Authorization: Bearer <token>`. Enviar y leer datos de sensores
