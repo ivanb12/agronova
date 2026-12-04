@@ -18,6 +18,12 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
   <img src="docs/img/mapa.jpg" alt="Mapa interactivo de campos" width="70%">
 </p>
 <p align="center">
+  <img src="docs/img/dark_gui.png" alt="Diseño oscuro de la web" width="70%">
+</p>
+<p align="center">
+  <img src="docs/img/dark_gui2.png" alt="Diseño oscuro de la web 2" width="70%">
+</p>
+<p align="center">
   <img src="docs/img/login_phone.png" alt="Login en versión móvil" width="240">
 </p>
 <p align="center">
