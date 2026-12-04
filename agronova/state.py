@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from typing import Any
 from datetime import datetime, timedelta
 
@@ -107,6 +108,12 @@ class AlertItem:
     direction: str = "alto"  # alto | bajo
     acknowledged: bool = False
     adjective: str = "alta"  # alta | baja | alto | bajo, según el nombre del sensor
+    # Sacado del mensaje para mostrarlo grande: "49,2 %", "Mínimo 50 %", "0,8 % por debajo"
+    place: str = ""
+    value_text: str = ""
+    limit_text: str = ""
+    gap_text: str = ""
+    ago: str = ""
 
 
 def _pct(value: float, scale: tuple[float, float]) -> float:
@@ -125,6 +132,54 @@ def _local_time(iso_text: str | None) -> str:
         return "—"
     dt = datetime.fromisoformat(iso_text.replace("Z", "")) + timedelta(hours=1)
     return dt.strftime("%d/%m %H:%M")
+
+
+# "Humedad interior: 49.2 % por debajo del mínimo (50.0 %)"
+_ALERT_RE = re.compile(
+    r"^(?P<place>.*): (?P<value>-?\d+(?:\.\d+)?) (?P<unit>\S+) por (?P<dir>debajo|encima) "
+    r"del (?P<limit_name>mínimo|máximo) \((?P<limit>-?\d+(?:\.\d+)?) \S+\)$"
+)
+
+
+def _short(value: float) -> str:
+    """50.0 -> '50', 49.25 -> '49,3', 1200 -> '1.200'."""
+    if abs(value) >= 1000:
+        return f"{value:,.0f}".replace(",", ".")
+    if abs(value) >= 100:
+        return f"{value:.0f}"
+    texto = _num(value)
+    return texto[:-2] if texto.endswith(",0") else texto
+
+
+def _alert_parts(message: str) -> dict[str, str]:
+    """Separa el mensaje de una alerta en sitio, valor, límite y cuánto se pasa.
+
+    Si el mensaje no tiene la forma de siempre se devuelve vacío y el panel muestra el texto tal cual.
+    """
+    m = _ALERT_RE.match(message or "")
+    if not m:
+        return {}
+    value, limit, unit = float(m["value"]), float(m["limit"]), m["unit"]
+    gap = abs(value - limit)
+    return {
+        "place": m["place"],
+        "value_text": f"{_short(value)} {unit}",
+        "limit_text": f"{m['limit_name'].capitalize()} {_short(limit)} {unit}",
+        "gap_text": f"{_short(gap)} {unit} por {m['dir']}",
+    }
+
+
+def _ago(moment: datetime, now: datetime) -> str:
+    """Hace cuánto: 'hace 5 min', 'hace 3 h', 'ayer', 'hace 4 días'."""
+    minutos = max(0, int((now - moment).total_seconds() // 60))
+    if minutos < 1:
+        return "ahora mismo"
+    if minutos < 60:
+        return f"hace {minutos} min"
+    if minutos < 24 * 60:
+        return f"hace {minutos // 60} h"
+    dias = minutos // (24 * 60)
+    return "ayer" if dias == 1 else f"hace {dias} días"
 
 
 def _fmt(value: float | None) -> str:
@@ -427,6 +482,8 @@ class DashboardState(AuthState):
                 acknowledged=a.acknowledged,
                 adjective=("alt" if a.type == "HIGH" else "baj")
                 + ("o" if sensor.type in MASCULINE else "a"),
+                ago=_ago(a.timestamp, now),
+                **_alert_parts(a.message),
             )
             for a, sensor in alerts
         ]

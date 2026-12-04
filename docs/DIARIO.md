@@ -188,3 +188,14 @@ Añadid una entrada cada vez que terminéis algo importante.
 - Los límites de los sensores nuevos son orientativos: **pendiente de revisar con agraria**.
 - 10 pruebas nuevas (70 en total).
 
+
+## 04/12/2026 · Alertas más claras (rama `feature/alertas-esteticas`)
+
+- Cada alerta enseña el valor en grande, con el mínimo o el máximo al lado y cuánto se pasa
+  («49,2 % · Mínimo 50 % · 0,8 % por debajo»), y hace cuánto saltó («hace 9 h»).
+- El consejo va en un bloque «Qué hacer» y el botón de revisada abajo, separado.
+- Las alertas revisadas ya no ocupan media pantalla en el móvil: están en un botón «4 revisadas»
+  que abre la lista.
+- **Problema:** los mensajes guardados usan punto decimal («49.2 %»). **Solución:** el panel separa
+  el mensaje en sus partes y las escribe con coma, sin tocar lo que ya hay en la base de datos.
+- 5 pruebas nuevas (75 en total). Capturas de la presentación actualizadas (diapositivas 1, 6 y 10).
