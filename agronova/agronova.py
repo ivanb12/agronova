@@ -696,41 +696,96 @@ def chart_card() -> rx.Component:
 # ---------------------------------------------------------------- alertas
 
 
+def alert_value(alert: AlertItem, color) -> rx.Component:
+    """El valor grande, con el límite y cuánto se pasa al lado."""
+    flecha = rx.cond(alert.direction == "alto", rx.icon("trending-up", size=20),
+                     rx.icon("trending-down", size=20))
+    return rx.cond(
+        alert.value_text != "",
+        rx.flex(
+            rx.hstack(
+                flecha,
+                rx.text(alert.value_text, size="7", weight="bold",
+                        style={"letter_spacing": "-0.02em", "line_height": "1"}),
+                align="center",
+                spacing="2",
+                color=color,
+            ),
+            rx.vstack(
+                rx.text(alert.limit_text, size="2", weight="bold"),
+                rx.text(alert.gap_text, size="1", style={"color": "var(--nv-gris)"}),
+                spacing="0",
+                align="end",
+            ),
+            justify="between",
+            align="center",
+            gap="3",
+            padding="12px 14px",
+            border_radius="12px",
+            background=direction_soft(alert.direction),
+            width="100%",
+        ),
+        rx.text(alert.message, size="2", style={"color": "var(--nv-gris)"}),
+    )
+
+
 def alert_item(alert: AlertItem) -> rx.Component:
     color = direction_color(alert.direction)
     return rx.flex(
         rx.hstack(
-            rx.center(sensor_icon(alert.sensor_type, 16), width="32px", height="32px",
-                      border_radius="9px", background=direction_soft(alert.direction),
+            rx.center(sensor_icon(alert.sensor_type, 18), width="38px", height="38px",
+                      border_radius="11px", background=direction_soft(alert.direction),
                       color=color, flex_shrink="0"),
-            rx.text(alert.sensor_label, " demasiado ", alert.adjective,
-                    size="2", weight="bold", flex="1", min_width="0"),
-            rx.text(alert.when, size="1", white_space="nowrap", style={"color": "var(--nv-gris)"}),
-            align="center",
+            rx.box(
+                rx.text(alert.sensor_label, " demasiado ", alert.adjective, size="3", weight="bold",
+                        style={"line_height": "1.25"}),
+                rx.cond(alert.place != "",
+                        rx.text(alert.place, size="1", style={"color": "var(--nv-gris)"})),
+                flex="1",
+                min_width="0",
+            ),
+            pill(rx.icon("clock", size=12), alert.ago, color="var(--nv-gris)",
+                 background="var(--nv-fondo)", font_size="12px", padding="3px 9px",
+                 title=alert.when, flex_shrink="0"),
+            align="start",
             spacing="3",
             width="100%",
         ),
-        rx.text(alert.message, size="2", style={"color": "var(--nv-gris)"}),
+        alert_value(alert, color),
         rx.hstack(
-            rx.icon("lightbulb", size=16, flex_shrink="0", color="var(--nv-luz)"),
-            rx.text(alert.advice, size="2", weight="medium"),
-            spacing="2",
+            rx.center(rx.icon("lightbulb", size=15), width="28px", height="28px", border_radius="8px",
+                      background="var(--nv-luz-suave)", color="var(--nv-luz)", flex_shrink="0"),
+            rx.box(
+                rx.text("Qué hacer", size="1", weight="bold",
+                        style={"color": "var(--nv-gris-claro)", "text_transform": "uppercase",
+                               "letter_spacing": "0.06em"}),
+                rx.text(alert.advice, size="2", weight="medium"),
+            ),
+            spacing="3",
             align="start",
-            padding="10px 12px",
-            border_radius="10px",
-            background="var(--nv-fondo)",
             width="100%",
         ),
-        rx.button(rx.icon("check", size=15), "Marcar como revisada", size="2", variant="soft",
-                  color_scheme="green", on_click=DashboardState.ack(alert.id),
-                  margin_top="auto", align_self="start"),
+        rx.flex(
+            rx.text(alert.when, size="1", style={"color": "var(--nv-gris-claro)"}),
+            rx.button(rx.icon("check", size=15), "Marcar como revisada", size="2", variant="soft",
+                      color_scheme="green", radius="full", on_click=DashboardState.ack(alert.id)),
+            justify="between",
+            align="center",
+            wrap="wrap",
+            gap="2",
+            padding_top="12px",
+            margin_top="auto",
+            border_top="1px dashed var(--nv-borde)",
+            width="100%",
+        ),
         direction="column",
-        gap="10px",
-        padding="14px 16px",
-        border_radius="12px",
-        border="1px solid var(--nv-borde)",
-        border_left=f"4px solid {color}",
-        background="var(--nv-tarjeta)",
+        gap="14px",
+        padding="16px",
+        border_radius="14px",
+        border=f"1px solid color-mix(in srgb, {color} 30%, var(--nv-borde))",
+        background=f"linear-gradient(180deg, color-mix(in srgb, {color} 7%, var(--nv-tarjeta)) 0, "
+                   "var(--nv-tarjeta) 96px)",
+        box_shadow="0 1px 2px rgba(16, 24, 40, 0.05)",
         height="100%",
         width="100%",
     )
@@ -738,24 +793,39 @@ def alert_item(alert: AlertItem) -> rx.Component:
 
 def history_item(alert: AlertItem) -> rx.Component:
     return rx.hstack(
-        rx.icon("circle-check", size=14, color="var(--nv-gris-claro)", flex_shrink="0"),
-        rx.text(alert.sensor_label, " ", alert.adjective,
-                " · ", alert.when, size="1", white_space="nowrap"),
+        rx.center(rx.icon("check", size=13), width="22px", height="22px", border_radius="999px",
+                  background="var(--nv-ok-suave)", color="var(--nv-ok)", flex_shrink="0"),
+        rx.box(
+            rx.text(alert.sensor_label, " ", alert.adjective, size="2", weight="medium"),
+            rx.text(alert.when, size="1", style={"color": "var(--nv-gris)"}),
+        ),
         align="center",
-        spacing="1",
-        style={"color": "var(--nv-gris)"},
+        spacing="2",
     )
 
 
 def alert_history_row() -> rx.Component:
+    """Las alertas ya revisadas, recogidas en un botón para que no ocupen sitio."""
     return rx.cond(
         DashboardState.alert_history.length() > 0,
-        rx.flex(
-            rx.text("Revisadas:", size="1", weight="bold", style={"color": "var(--nv-gris-claro)"}),
-            rx.foreach(DashboardState.alert_history, history_item),
-            wrap="wrap",
-            align="center",
-            style={"gap": "6px 16px"},
+        rx.popover.root(
+            rx.popover.trigger(
+                rx.button(rx.icon("history", size=14), DashboardState.alert_history.length(),
+                          " revisadas", rx.icon("chevron-down", size=14), size="1", variant="soft",
+                          color_scheme="gray", radius="full"),
+            ),
+            rx.popover.content(
+                rx.vstack(
+                    rx.text("Revisadas hace poco", size="1", weight="bold",
+                            style={"color": "var(--nv-gris-claro)", "text_transform": "uppercase",
+                                   "letter_spacing": "0.06em"}),
+                    rx.foreach(DashboardState.alert_history, history_item),
+                    spacing="3",
+                ),
+                size="1",
+                side="bottom",
+                align="end",
+            ),
         ),
     )
 
@@ -776,8 +846,8 @@ def alerts_section() -> rx.Component:
                 ),
                 rx.spacer(),
                 alert_history_row(),
-                direction=rx.breakpoints(initial="column", md="row"),
-                align=rx.breakpoints(initial="start", md="center"),
+                align="center",
+                wrap="wrap",
                 gap="2",
                 width="100%",
             ),
@@ -809,8 +879,8 @@ def alerts_section() -> rx.Component:
             ),
             rx.spacer(),
             alert_history_row(),
-            direction=rx.breakpoints(initial="column", md="row"),
-            align=rx.breakpoints(initial="start", md="center"),
+            align="center",
+            wrap="wrap",
             gap="3",
             padding="12px 16px",
             class_name="nv-tarjeta",
