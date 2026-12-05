@@ -515,6 +515,19 @@ async def change_own_password(
     await set_password(session, user.id, new_password)
 
 
+async def set_session_hours(session: AsyncSession, username: str, hours: int) -> int:
+    """El propio usuario elige cuántas horas dura su sesión (una de auth.SESSION_OPTIONS)."""
+    if hours not in auth.SESSION_OPTIONS:
+        opciones = ", ".join(auth.SESSION_OPTIONS.values())
+        raise ValueError(f"Duración no válida. Elige una de estas: {opciones}")
+    user = await session.scalar(select(User).where(User.username == username))
+    if user is None:
+        raise ValueError("Usuario no encontrado")
+    user.session_hours = hours
+    await session.commit()
+    return hours
+
+
 async def delete_user(session: AsyncSession, user_id: int) -> None:
     user = await session.get(User, user_id)
     if user is None:

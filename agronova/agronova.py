@@ -1363,6 +1363,9 @@ def login() -> rx.Component:
                            style={"letter-spacing": "-0.03em"}),
                 rx.text("Entra con tu usuario para ver tus invernaderos.",
                         size="2", style={"color": "var(--nv-gris)"}),
+                rx.cond(AuthState.expired_notice != "",
+                        rx.callout(AuthState.expired_notice, icon="clock", color_scheme="amber",
+                                   size="1", width="100%")),
                 rx.form(
                     rx.vstack(
                         rx.text("Usuario", size="2", weight="bold"),

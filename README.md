@@ -37,7 +37,7 @@ humedad ambiente y la luminosidad de cada parcela. También ve la evolución de 
 
 - 🔐 **Login con roles**: el *agricultor* consulta sus invernaderos y marca alertas; el *técnico* además configura los límites de alerta de cada sensor, y el *administrador* además gestiona los usuarios.
 - 👥 **Gestor de usuarios** (solo administrador): crear usuarios, cambiar su rol y su contraseña, y borrarlos. Siempre queda al menos un administrador.
-- ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible, su contraseña (pide la actual) y su **foto de perfil**. La foto se recorta en cuadrado y pierde sus metadatos, como la ubicación GPS. Se guarda en `uploaded_files/`, que no se sube a git.
+- ⚙️ **Ajustes de usuario**: cada persona cambia su nombre visible, su contraseña (pide la actual), su **foto de perfil** y **cuánto dura su sesión** (de 1 hora a 30 días; 12 h si no la cambia). La duración vale para la web y para los tokens de la API. La foto se recorta en cuadrado y pierde sus metadatos, como la ubicación GPS. Se guarda en `uploaded_files/`, que no se sube a git.
 - 🌙 **Modo claro y modo oscuro**: sigue el del sistema y se puede cambiar con un botón.
 - 🔔 **Alertas con consejo**: cada alerta explica qué ha pasado y qué conviene hacer. El histórico de ejemplo trae incidencias creíbles: fallo de la calefacción, ventanas atascadas, gotero obstruido y una noche con condensación.
 - 🌱 **Catálogo de cultivos**: 273 cultivos en 18 categorías, con especial atención a los subtropicales de la Costa Tropical. Tiene buscador (sin importar las tildes) y filtros por categoría, y una foto real de Wikimedia Commons para cada uno guardadas en el proyecto, así que no hace falta internet. Si un cultivo no está, se **crea** con su foto. Créditos de las fotos en [docs/CREDITOS_IMAGENES.md](docs/CREDITOS_IMAGENES.md).
@@ -209,7 +209,8 @@ añade los sensores de ejemplo nuevos a los dos invernaderos, con su histórico,
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/api/auth/login` | Inicia sesión y devuelve un token |
+| POST | `/api/auth/login` | Inicia sesión y devuelve un token (dura lo que el usuario eligió, 12 h por defecto) |
+| PUT | `/api/auth/session` | Cambia cuánto dura tu sesión: `{"hours": 1, 4, 8, 12, 24, 168 o 720}` 🔐 |
 | GET | `/api/parcels` | Lista de campos con contorno GeoJSON, superficie, nº de sensores y estado |
 | POST | `/api/parcels` | Crea un campo a partir de su contorno 🔐 |
 | PUT | `/api/parcels/{id}` | Cambia nombre, cultivo, ubicación o contorno 🔐 |

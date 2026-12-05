@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Agronova - Copyright (C) 2026 Equipo Agronova (EFA El Soto)
-"""Página /ajustes: foto, nombre visible y contraseña del propio usuario."""
+"""Página /ajustes: foto, nombre visible, contraseña y duración de la sesión del propio usuario."""
 
 import reflex as rx
 
@@ -85,7 +85,7 @@ def ajustes_content() -> rx.Component:
     return rx.vstack(
         rx.box(
             rx.heading("Ajustes", size="7", weight="bold", style={"letter-spacing": "-0.03em"}),
-            rx.text("Tu foto, tu nombre y tu contraseña.", size="2", style={"color": "var(--nv-gris)"}),
+            rx.text("Tu foto, tu nombre, tu contraseña y tu sesión.", size="2", style={"color": "var(--nv-gris)"}),
         ),
         profile_summary(),
         rx.cond(SettingsState.avatar_error != "",
@@ -144,20 +144,45 @@ def ajustes_content() -> rx.Component:
                 reset_on_submit=False,
             ),
         ),
-        rx.flex(
-            rx.box(
-                rx.text("Cerrar sesión", size="3", weight="bold"),
-                rx.text("Hazlo si usas un ordenador compartido.", size="2", style={"color": "var(--nv-gris)"}),
+        card(
+            "clock", "Sesión", "Cuánto tiempo sigues dentro antes de que Agronova te pida entrar otra vez.",
+            rx.vstack(
+                rx.box(
+                    label("Duración de la sesión"),
+                    rx.select.root(
+                        rx.select.trigger(width=rx.breakpoints(initial="100%", xs="240px")),
+                        rx.select.content(
+                            rx.foreach(SettingsState.session_choices,
+                                       lambda o: rx.select.item(o["label"], value=o["value"])),
+                        ),
+                        value=SettingsState.session_value,
+                        on_change=SettingsState.set_session_hours,
+                    ),
+                    rx.text(
+                        rx.cond(SettingsState.session_until != "",
+                                rx.fragment("La sesión abierta ahora caduca ", rx.text.strong(SettingsState.session_until),
+                                            ". Vale para la web y para la API."),
+                                "Vale para la web y para la API."),
+                        size="2", style={"color": "var(--nv-gris)"}, margin_top="8px",
+                    ),
+                    width="100%",
+                ),
+                rx.flex(
+                    rx.text("Cierra la sesión si usas un ordenador compartido.", size="2",
+                            style={"color": "var(--nv-gris)"}),
+                    rx.spacer(),
+                    rx.button(rx.icon("log-out", size=15), "Cerrar sesión", variant="soft", color_scheme="red",
+                              on_click=SettingsState.logout),
+                    direction=rx.breakpoints(initial="column", xs="row"),
+                    gap="3",
+                    align=rx.breakpoints(initial="start", xs="center"),
+                    width="100%",
+                    padding_top="14px",
+                    border_top="1px dashed var(--nv-borde)",
+                ),
+                spacing="4",
+                width="100%",
             ),
-            rx.spacer(),
-            rx.button(rx.icon("log-out", size=15), "Cerrar sesión", variant="soft", color_scheme="red",
-                      on_click=SettingsState.logout),
-            direction=rx.breakpoints(initial="column", xs="row"),
-            gap="3",
-            align=rx.breakpoints(initial="start", xs="center"),
-            padding="22px",
-            class_name="nv-tarjeta",
-            width="100%",
         ),
         spacing="4",
         padding=["16px", "20px", "28px", "32px"],

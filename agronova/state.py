@@ -7,8 +7,9 @@ from __future__ import annotations
 import dataclasses
 import math
 import re
+import time
 from typing import Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import reflex as rx
 
@@ -219,6 +220,27 @@ class AuthState(rx.State):
     full_name: str = ""
     avatar: str = ""  # archivo de la foto de perfil ("" = sin foto)
     login_error: str = ""
+    # Duración de la sesión que eligió el usuario y momento en que caduca (segundos Unix)
+    session_hours: int = auth.DEFAULT_SESSION_HOURS
+    session_expires: float = 0.0
+    expired_notice: str = ""  # aviso en la página de entrar cuando la sesión ha caducado
+
+    def _clear_session(self):
+        self.username = ""
+        self.role = ""
+        self.full_name = ""
+        self.avatar = ""
+        self.session_expires = 0.0
+
+    def _session_ok(self) -> bool:
+        """¿Hay sesión y no ha caducado? Si ha caducado, la cierra y deja un aviso."""
+        if not self.username:
+            return False
+        if self.session_expires and time.time() > self.session_expires:
+            self._clear_session()
+            self.expired_notice = "Tu sesión ha caducado. Vuelve a entrar."
+            return False
+        return True
 
     @rx.var
     def logged_in(self) -> bool:
@@ -260,22 +282,23 @@ class AuthState(rx.State):
         self.role = user.role
         self.full_name = user.full_name or ""
         self.avatar = user.avatar or ""
+        self.session_hours = auth.session_hours(user)
+        self.session_expires = time.time() + self.session_hours * 3600
         self.login_error = ""
+        self.expired_notice = ""
         return rx.redirect("/")
 
     @rx.event
     def logout(self):
-        self.username = ""
-        self.role = ""
-        self.full_name = ""
-        self.avatar = ""
+        self._clear_session()
+        self.expired_notice = ""
         return rx.redirect("/login")
 
     @rx.event
     def redirect_if_logged_in(self):
-        """En la página de login: si ya hay sesión, ir al panel."""
+        """En la página de login: si ya hay sesión (y no ha caducado), ir al panel."""
         self.login_error = ""
-        if self.logged_in:
+        if self._session_ok():
             return rx.redirect("/")
 
 
@@ -315,7 +338,7 @@ class DashboardState(AuthState):
 
     @rx.event
     async def remove_planting(self, planting_id: str):
-        if not self.logged_in:
+        if not self._session_ok():
             return
         async with Session() as session:
             await services.remove_planting(session, int(planting_id))
@@ -485,7 +508,7 @@ class DashboardState(AuthState):
     @rx.event
     async def load(self):
         """Carga inicial de la página. Sin sesión, manda al login."""
-        if not self.logged_in:
+        if not self._session_ok():
             return rx.redirect("/login")
         async with Session() as session:
             parcels = await services.list_parcels(session)
@@ -501,7 +524,7 @@ class DashboardState(AuthState):
     @rx.event
     async def refresh(self):
         """Vuelve a leer últimos valores, alertas y gráfica (se llama cada pocos segundos)."""
-        if not self.logged_in:
+        if not self._session_ok():
             return
         pid = int(self.parcel_id)
         now = services.utcnow()
@@ -760,7 +783,7 @@ class DashboardState(AuthState):
     @rx.event
     async def download_csv(self):
         """Descarga las lecturas de todos los sensores del campo en el periodo que se ve."""
-        if not self.logged_in:
+        if not self._session_ok():
             return
         periodo = self._period()
         if periodo is None:
@@ -779,7 +802,7 @@ class DashboardState(AuthState):
     @rx.event
     async def ack(self, alert_id: int):
         """Marca una alerta como revisada."""
-        if not self.logged_in:
+        if not self._session_ok():
             return
         async with Session() as session:
             await services.acknowledge_alert(session, alert_id)
@@ -959,7 +982,7 @@ class MapState(AuthState):
 
     @rx.event
     async def load(self):
-        if not self.logged_in:
+        if not self._session_ok():
             return rx.redirect("/login")
         await self._reload()
 
@@ -1016,7 +1039,7 @@ class MapState(AuthState):
     @rx.event
     async def save_form(self, form_data: dict):
         """Guarda el campo nuevo o los cambios de uno existente."""
-        if not self.logged_in:
+        if not self._session_ok():
             return
         name = form_data.get("name", "")
         crop = form_data.get("crop", "")
@@ -1049,7 +1072,7 @@ class MapState(AuthState):
     @rx.event
     async def on_shape_edit(self, data: dict):
         """El usuario ha movido los vértices de un campo en el mapa."""
-        if not self.logged_in:
+        if not self._session_ok():
             return
         try:
             async with Session() as session:
@@ -1078,7 +1101,7 @@ class MapState(AuthState):
 
     @rx.event
     async def confirm_delete(self):
-        if not self.logged_in:
+        if not self._session_ok():
             return
         self.delete_open = False
         try:
@@ -1135,7 +1158,7 @@ class UsersState(AuthState):
 
     @rx.event
     async def load(self):
-        if not self.logged_in:
+        if not self._session_ok():
             return rx.redirect("/login")
         if not self.is_admin:
             return [rx.redirect("/"), rx.toast.error("Solo el administrador puede gestionar usuarios")]
@@ -1282,7 +1305,7 @@ class SettingsState(AuthState):
     @rx.event
     async def upload_avatar(self, files: list[rx.UploadFile]):
         """Recibe la foto elegida, la valida, la recorta y la guarda."""
-        if not self.logged_in or not files:
+        if not self._session_ok() or not files:
             return
         self.uploading, self.avatar_error = True, ""
         yield
@@ -1299,7 +1322,7 @@ class SettingsState(AuthState):
 
     @rx.event
     async def remove_avatar(self):
-        if not self.logged_in:
+        if not self._session_ok():
             return
         async with Session() as session:
             await services.remove_avatar(session, self.username)
@@ -1310,15 +1333,45 @@ class SettingsState(AuthState):
     def role_description(self) -> str:
         return auth.ROLE_DESCRIPTIONS.get(self.role, "")
 
+    session_choices: list[dict[str, str]] = [
+        {"value": str(h), "label": texto} for h, texto in auth.SESSION_OPTIONS.items()
+    ]
+
+    @rx.var
+    def session_value(self) -> str:
+        return str(self.session_hours)
+
+    @rx.var
+    def session_until(self) -> str:
+        """Cuándo caduca la sesión abierta ahora, en hora peninsular."""
+        if not self.session_expires:
+            return ""
+        fin = datetime.fromtimestamp(self.session_expires, timezone.utc).replace(tzinfo=None) + services.HORA_LOCAL
+        return fin.strftime("el %d/%m/%Y a las %H:%M")
+
+    @rx.event
+    async def set_session_hours(self, value: str):
+        """Guarda la duración elegida y la aplica ya a la sesión abierta (contando desde ahora)."""
+        if not self._session_ok():
+            return rx.redirect("/login")
+        try:
+            async with Session() as session:
+                hours = await services.set_session_hours(session, self.username, int(value))
+        except ValueError as e:
+            return rx.toast.error(str(e))
+        self.session_hours = hours
+        self.session_expires = time.time() + hours * 3600
+        return rx.toast.success(f"Tu sesión durará {auth.SESSION_OPTIONS[hours]}")
+
     @rx.event
     def load(self):
-        if not self.logged_in:
+        if not self._session_ok():
             return rx.redirect("/login")
         self.password_error = ""
 
     @rx.event
     async def save_profile(self, form_data: dict):
-        if not self.logged_in:
+        if not self._session_ok():
             return
         async with Session() as session:
             users = await services.list_users(session)
@@ -1331,7 +1384,7 @@ class SettingsState(AuthState):
 
     @rx.event
     async def change_password(self, form_data: dict):
-        if not self.logged_in:
+        if not self._session_ok():
             return
         new, repeat = form_data.get("new", ""), form_data.get("repeat", "")
         if new != repeat:
@@ -1384,7 +1437,7 @@ class CropsState(AuthState):
 
     @rx.event
     async def load(self):
-        if not self.logged_in:
+        if not self._session_ok():
             return rx.redirect("/login")
         await self.load_crops()
 
@@ -1421,7 +1474,7 @@ class CropsState(AuthState):
     @rx.event
     async def add_to_parcel(self, form_data: dict):
         """Guarda el cultivo elegido en el campo, con su fecha y variedad."""
-        if not self.logged_in or not self.picked:
+        if not self._session_ok() or not self.picked:
             return
         from datetime import date
 
@@ -1473,7 +1526,7 @@ class CropsState(AuthState):
     @rx.event
     async def create_crop(self, files: list[rx.UploadFile]):
         """Crea el cultivo (con la foto si se ha elegido una)."""
-        if not self.logged_in:
+        if not self._session_ok():
             return
         self.creating, self.create_error = True, ""
         yield

@@ -63,6 +63,12 @@ class LoginIn(BaseModel):
     password: str
 
 
+class SessionIn(BaseModel):
+    """Cuántas horas dura la sesión del usuario (1, 4, 8, 12, 24, 168 o 720)."""
+
+    hours: int = Field(examples=[12])
+
+
 class ThresholdsIn(BaseModel):
     """Umbrales de un sensor. null = sin ese límite."""
 
@@ -120,8 +126,19 @@ async def login(data: LoginIn):
         "token_type": "bearer",
         "username": user.username,
         "role": user.role,
-        "expires_in": auth.TOKEN_HOURS * 3600,
+        "expires_in": auth.session_hours(user) * 3600,
     }
+
+
+@api.put("/api/auth/session")
+async def set_session(data: SessionIn, user: dict = Depends(current_user)):
+    """Cambia cuánto dura tu sesión. Se aplica a los próximos tokens y a la web."""
+    async with Session() as session:
+        try:
+            hours = await services.set_session_hours(session, user["sub"], data.hours)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+    return {"username": user["sub"], "session_hours": hours, "label": auth.SESSION_OPTIONS[hours]}
 
 
 # ---------- Endpoints ----------
