@@ -271,3 +271,27 @@ body {
   box-shadow: var(--nv-sombra-fuerte);
   font: 500 12px/1.4 "Plus Jakarta Sans", system-ui, sans-serif;
 }
+
+.nv-contorno-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  padding: .8rem 0;
+}
+.nv-contorno-preview span { white-space: nowrap; }
+.nv-contorno-preview i {
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: .4rem;
+  vertical-align: middle;
+}
+.nv-contorno-antes { border-top: 3px dashed var(--gray-11); }
+.nv-contorno-ahora { border-top: 3px solid #ffd60a; }
+.nv-contorno-preview button {
+  padding: .35rem .8rem;
+  border: 1px solid var(--gray-8);
+  border-radius: .4rem;
+  cursor: pointer;
+}
+.nv-contorno-preview button:last-child { background: var(--green-9); color: white; }

@@ -15,7 +15,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import NamedTuple
 
-from sqlalchemy import Integer, cast, func, select
+from sqlalchemy import Integer, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import agronomia, auth, geo
@@ -365,6 +365,20 @@ async def update_parcel(
         parcel.area_ha = geo.area_ha(polygon)
     await session.commit()
     return parcel
+
+
+async def confirm_parcel_shape(session: AsyncSession, parcel_id: int, before: dict, after: dict) -> bool:
+    """Confirma solo si el contorno guardado sigue siendo el de la vista previa."""
+    stored = await session.scalar(select(Parcel.geometry).where(Parcel.id == parcel_id))
+    if not stored or json.loads(stored) != before:
+        return False
+    polygon = geo.validate_polygon(after)
+    result = await session.execute(
+        update(Parcel).where(Parcel.id == parcel_id, Parcel.geometry == stored)
+        .values(geometry=json.dumps(polygon), area_ha=geo.area_ha(polygon))
+    )
+    await session.commit()
+    return result.rowcount == 1
 
 
 async def delete_parcel(session: AsyncSession, parcel_id: int) -> bool:

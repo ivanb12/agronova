@@ -74,6 +74,8 @@ export function MapaParcelas({
   onCreate,
   onSelect,
   onEdit,
+  preview = {},
+  onResolve,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -168,7 +170,7 @@ export function MapaParcelas({
     const map = mapRef.current;
     if (!map) return;
     map.pm.removeControls();
-    if (canEdit) {
+    if (canEdit && !preview.token) {
       map.pm.addControls({
         position: "topleft",
         drawPolygon: true,
@@ -185,7 +187,7 @@ export function MapaParcelas({
         rotateMode: false,
       });
     }
-  }, [canEdit]);
+  }, [canEdit, preview.token]);
 
   // 3) Dibujar los campos (solo cuando cambian de verdad, para no cortar una edición)
   const parcelsKey = JSON.stringify(parcels);
@@ -254,10 +256,45 @@ export function MapaParcelas({
     });
   }, [selectedId, parcelsKey]);
 
+  // La geometría propuesta solo se usa para la comparación.
+  useEffect(() => {
+    const map = mapRef.current;
+    const saved = layersById.current[preview.id];
+    if (!map || !saved || !preview.token) return;
+    const previousStyle = { ...saved.options };
+    saved.setStyle({ color: "#374151", weight: 4, dashArray: "7 6", fillOpacity: 0 });
+    const proposed = L.geoJSON(preview.after, {
+      interactive: false, pmIgnore: true, snapIgnore: true,
+      style: { color: "#ffd60a", weight: 4, fillOpacity: 0.15 },
+    }).addTo(map);
+    saved.bringToFront();
+    map.stop().fitBounds(L.latLngBounds([saved.getBounds(), proposed.getBounds()]), {
+      padding: [24, 24], maxZoom: 19, animate: false,
+    });
+    return () => {
+      proposed.remove();
+      saved.setStyle({ ...previousStyle, dashArray: previousStyle.dashArray || null });
+    };
+  }, [preview.token, parcelsKey, selectedId]);
+
+  const formatArea = area => area == null ? "—" : area.toLocaleString("es-ES", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }) + " ha";
   return (
-    <div
-      ref={containerRef}
-      style={{ width: "100%", height, borderRadius: "12px", overflow: "hidden", zIndex: 0 }}
-    />
+    <div>
+      <div
+        ref={containerRef}
+        style={{ width: "100%", height, borderRadius: "12px", overflow: "hidden", zIndex: 0 }}
+      />
+      {preview.token && (
+        <section className="nv-contorno-preview" aria-label="Vista previa del contorno" aria-live="polite">
+          <strong>{preview.name}</strong>
+          <span><i className="nv-contorno-antes" />Antes: {formatArea(preview.oldArea)}</span>
+          <span><i className="nv-contorno-ahora" />Ahora: {formatArea(preview.newArea)}</span>
+          <button type="button" onClick={() => onResolve(preview.token, false)}>Cancelar</button>
+          <button type="button" onClick={() => onResolve(preview.token, true)}>Guardar</button>
+        </section>
+      )}
+    </div>
   );
 }
