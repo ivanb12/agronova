@@ -168,6 +168,59 @@ def test_crear_editar_y_borrar_campo(client):
     assert all(p["id"] != campo["id"] for p in client.get("/api/parcels").json())
 
 
+@pytest.mark.parametrize("puntos", [
+    [[-3.77, 37.19], [-3.769, 37.19], [-3.768, 37.19]],
+    [[-3.77, 37.19], [-3.769, 37.191], [-3.768, 37.192]],
+    [[-3.77, 37.19]] * 3,
+])
+def test_crear_campo_sin_superficie(client, puntos):
+    headers = _token(client, "agricultor", "agricultor123")
+    antes = client.get("/api/parcels").json()
+    geometry = {"type": "Polygon", "coordinates": [puntos + [puntos[0]]]}
+    r = client.post("/api/parcels", json={"name": "Bancal", "geometry": geometry}, headers=headers)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "El contorno debe encerrar una superficie"
+    assert client.get("/api/parcels").json() == antes
+
+
+@pytest.mark.parametrize("ring", [
+    [[-3.6773893368397563, 37.09316905876395], [-3.677308900392134, 37.09372515721444],
+     [-3.677255276093732, 37.09394545662586]],
+    [[-3.9770507812500004, 36.91235022869374], [-3.7628173828125004, 37.02210990123814],
+     [-3.5183715820312504, 37.114185665812904]],
+])
+def test_trazos_del_mapa_no_abren_el_formulario(ring):
+    from types import SimpleNamespace
+    from agronova.state import MapState
+
+    form = SimpleNamespace(form_open=False)
+    aviso = MapState.on_draw.fn(form, {"type": "Polygon", "coordinates": [ring + [ring[0]]]})
+    assert aviso is not None
+    assert not form.form_open
+
+
+def test_edicion_sin_superficie_conserva_el_contorno(client):
+    headers = _token(client, "agricultor", "agricultor123")
+    antes = client.get("/api/parcels").json()
+    geometry = {"type": "Polygon", "coordinates": [[[1, 0], [1, 1], [1, 2], [1, 0]]]}
+    r = client.put(f"/api/parcels/{antes[0]['id']}", json={"geometry": geometry}, headers=headers)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "El contorno debe encerrar una superficie"
+    assert client.get("/api/parcels").json() == antes
+
+
+def test_campo_pequeno_con_superficie_inferior_al_redondeo(client):
+    headers = _token(client, "agricultor", "agricultor123")
+    ring = [[-3.77, 37.19], [-3.76999, 37.19], [-3.77, 37.19001]]
+    geometry = {"type": "Polygon", "coordinates": [ring]}
+    r = client.post("/api/parcels", json={"name": "Semillero", "geometry": geometry}, headers=headers)
+    assert r.status_code == 201
+    campo = r.json()
+    assert campo["area_ha"] == 0.0
+    assert campo["geometry"]["coordinates"] == [ring + [ring[0]]]
+    assert client.delete(f"/api/parcels/{campo['id']}", headers=headers).status_code == 200
+
+
 def test_no_se_borra_campo_con_sensores(client):
     headers = _token(client, "agricultor", "agricultor123")
     assert client.delete("/api/parcels/1", headers=headers).status_code == 409
