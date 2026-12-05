@@ -30,6 +30,36 @@ const START = { center: [37.0, -3.6], zoom: 9 };
 // Por debajo de este zoom se muestran puntos en vez de solo los contornos
 const MARKERS_MAX_ZOOM = 14;
 
+// Medimos el trazo en la misma proyección y escala que ve el usuario.
+function tieneAnchuraVisible(map, geometry) {
+  const puntos = geometry.coordinates[0].map(([lon, lat]) => map.project([lat, lon]));
+  const primero = puntos[0];
+  const masLejano = (origen) => puntos.reduce((mejor, punto) =>
+    punto.distanceTo(origen) > mejor.distanceTo(origen) ? punto : mejor, origen);
+  const a = masLejano(primero);
+  const b = masLejano(a);
+  const largo = a.distanceTo(b);
+  if (!largo) return false;
+
+  // Un trazo que cabe en una franja de 3 píxeles tiene el grosor de la propia línea.
+  const distancias = puntos.map(p =>
+    ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / largo);
+  let min = 0, max = 0;
+  for (const distancia of distancias) {
+    min = Math.min(min, distancia);
+    max = Math.max(max, distancia);
+  }
+  return max - min > 3 + 1e-7;
+}
+
+function validarDibujo(map, geometry, centro) {
+  if (tieneAnchuraVisible(map, geometry)) return true;
+  L.popup().setLatLng(centro)
+    .setContent("El contorno debe encerrar una superficie. Acerca el mapa para dibujar parcelas estrechas.")
+    .openOn(map);
+  return false;
+}
+
 function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -116,9 +146,11 @@ export function MapaParcelas({
 
     // Campo nuevo dibujado: se lo pasamos a Python y quitamos la capa temporal
     map.on("pm:create", (e) => {
-      const geometry = e.layer.toGeoJSON().geometry;
+      const geometry = e.layer.toGeoJSON(false).geometry;
       map.removeLayer(e.layer);
-      callbacks.current.onCreate?.(geometry);
+      if (validarDibujo(map, geometry, e.layer.getBounds().getCenter())) {
+        callbacks.current.onCreate?.(geometry);
+      }
     });
 
     mapRef.current = map;    // En layouts flex el tamaño real llega un poco después
@@ -178,7 +210,13 @@ export function MapaParcelas({
         layer.on("click", () => callbacks.current.onSelect?.(p.id));
         // pm:update se lanza al terminar de editar el contorno
         layer.on("pm:update", (e) => {
-          callbacks.current.onEdit?.({ id: p.id, geometry: e.layer.toGeoJSON().geometry });
+          const geometry = e.layer.toGeoJSON(false).geometry;
+          const centro = e.layer.getBounds().getCenter();
+          // Mostrar el contorno guardado hasta que el servidor acepte la edición.
+          layer.setLatLngs(L.GeoJSON.coordsToLatLngs(p.geometry.coordinates, 1));
+          if (validarDibujo(map, geometry, centro)) {
+            callbacks.current.onEdit?.({ id: p.id, geometry });
+          }
         });
         layer.agronovaColor = color; // color normal, para restaurarlo al deseleccionar
         group.addLayer(layer);
