@@ -45,6 +45,7 @@ class Parcel(Base):
     field_type: Mapped[str] = mapped_column(String(30), default="invernadero")
 
     sensors: Mapped[list[Sensor]] = relationship(back_populates="parcel")
+    field_tasks: Mapped[list[FieldTask]] = relationship(cascade="all, delete-orphan")
 
 
 class Sensor(Base):
@@ -117,3 +118,16 @@ class Planting(Base):
     planted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     variety: Mapped[str] = mapped_column(String(80), default="")
     notes: Mapped[str] = mapped_column(String(300), default="")
+
+
+
+class FieldTask(Base):
+    """Labor registrada en el cuaderno de una parcela."""
+
+    __tablename__ = "field_tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    parcel_id: Mapped[int] = mapped_column(ForeignKey("parcels.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    performed_on: Mapped[date] = mapped_column(Date)
+    notes: Mapped[str] = mapped_column(String(500), default="")
