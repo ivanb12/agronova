@@ -25,6 +25,7 @@ _NEW_COLUMNS = [
     ("users", "full_name", "VARCHAR(100)"),
     ("users", "avatar", "VARCHAR(100)"),
     ("parcels", "field_type", "VARCHAR(30) DEFAULT 'invernadero'"),
+    ("users", "session_hours", "INTEGER DEFAULT 12"),
 ]
 
 

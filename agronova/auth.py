@@ -38,7 +38,19 @@ TECH_ROLES = ("tecnico", "admin")
 # Clave para firmar los tokens de la API. En producción hay que definir
 # la variable de entorno AGRONOVA_SECRET con un valor largo y secreto.
 SECRET = os.environ.get("AGRONOVA_SECRET", "agronova-clave-de-desarrollo")
-TOKEN_HOURS = 12
+# Duración de la sesión: cada usuario elige una de estas en Ajustes (12 h si no cambia nada).
+# Vale para la web y para los tokens de la API.
+SESSION_OPTIONS = {
+    1: "1 hora",
+    4: "4 horas",
+    8: "8 horas",
+    12: "12 horas",
+    24: "1 día",
+    168: "7 días",
+    720: "30 días",
+}
+DEFAULT_SESSION_HOURS = 12
+TOKEN_HOURS = DEFAULT_SESSION_HOURS  # se mantiene por compatibilidad
 _ITERATIONS = 200_000
 
 
@@ -88,9 +100,15 @@ def _sign(payload: str) -> str:
     return _b64(hmac.new(SECRET.encode(), payload.encode(), hashlib.sha256).digest())
 
 
+def session_hours(user: User) -> int:
+    """Horas que dura la sesión de este usuario (la que eligió o la de por defecto)."""
+    hours = user.session_hours or DEFAULT_SESSION_HOURS
+    return hours if hours in SESSION_OPTIONS else DEFAULT_SESSION_HOURS
+
+
 def create_token(user: User) -> str:
     """Token firmado con el usuario, su rol y la caducidad (formato 'datos.firma')."""
-    data = {"sub": user.username, "role": user.role, "exp": int(time.time()) + TOKEN_HOURS * 3600}
+    data = {"sub": user.username, "role": user.role, "exp": int(time.time()) + session_hours(user) * 3600}
     payload = _b64(json.dumps(data).encode())
     return f"{payload}.{_sign(payload)}"
 

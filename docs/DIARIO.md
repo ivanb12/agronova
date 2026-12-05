@@ -212,3 +212,15 @@ Añadid una entrada cada vez que terminéis algo importante.
 - **Problema:** en el móvil no cabían los cinco botones del periodo. **Solución:** en pantallas
   pequeñas van en su propia fila y en tamaño pequeño.
 - 7 pruebas nuevas (82 en total).
+
+## 05/12/2026 · Cada usuario elige cuánto dura su sesión (rama `feature/duracion-sesion`)
+
+- En **Ajustes** hay una tarjeta nueva, «Sesión», con la duración: 1 hora, 4 horas, 8 horas,
+  12 horas, 1 día, 7 días o 30 días. Se guarda en el usuario (columna nueva `session_hours`, que
+  se añade sola a las bases de datos antiguas) y dice cuándo caduca la sesión abierta.
+- Vale para la web y para la API: el token de `POST /api/auth/login` dura lo elegido y hay una
+  ruta nueva, `PUT /api/auth/session`, para cambiarlo.
+- **Problema:** las 12 horas solo se aplicaban a los tokens de la API; en la web la sesión no
+  caducaba nunca. **Solución:** al entrar se guarda la hora de caducidad y cada página y cada
+  acción la comprueban. Si ha caducado, se cierra la sesión y la página de entrar lo avisa.
+- 5 pruebas nuevas (87 en total).

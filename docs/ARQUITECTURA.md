@@ -182,8 +182,8 @@ puede repartir en el equipo sin pisarse: una persona en `api.py`, otra en
 ## Seguridad y roles
 
 - **Contraseñas**: nunca se guardan en claro. Se guardan cifradas con PBKDF2-SHA256, 200 000 iteraciones y una sal distinta para cada usuario, usando solo la librería estándar `hashlib`. La comprobación usa `hmac.compare_digest` para no dar pistas por el tiempo de respuesta.
-- **Web**: la sesión vive en el estado de Reflex (`AuthState`). Las páginas privadas heredan de él y redirigen a `/login` si no hay sesión. Los permisos se comprueban también en el servidor dentro de cada evento: ocultar un botón no basta.
-- **API**: `POST /api/auth/login` devuelve un token firmado con HMAC-SHA256 que caduca a las 12 h. Las acciones que cambian datos (marcar alertas, umbrales) lo exigen. Recibir datos de sensores es abierto para que cualquier dispositivo pueda enviar. Una mejora sería una clave por sensor.
+- **Web**: la sesión vive en el estado de Reflex (`AuthState`). Las páginas privadas heredan de él y redirigen a `/login` si no hay sesión o si ha caducado (cada evento lo comprueba con `_session_ok()` y, si ha caducado, la cierra y avisa en la página de entrar). Los permisos se comprueban también en el servidor dentro de cada evento: ocultar un botón no basta.
+- **API**: `POST /api/auth/login` devuelve un token firmado con HMAC-SHA256 que caduca cuando el usuario eligió en Ajustes (1 h, 4 h, 8 h, 12 h, 1 día, 7 días o 30 días; 12 h por defecto). Se cambia también con `PUT /api/auth/session`. Las acciones que cambian datos (marcar alertas, umbrales) lo exigen. Recibir datos de sensores es abierto para que cualquier dispositivo pueda enviar. Una mejora sería una clave por sensor.
 - **Roles**: `agricultor` (consulta y marca alertas), `tecnico` (además configura umbrales) y
   `admin` (además gestiona usuarios). Los permisos se comprueban en el servidor: el gestor de
   usuarios redirige a quien no es administrador y cada acción vuelve a comprobar el rol.
