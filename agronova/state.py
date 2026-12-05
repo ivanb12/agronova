@@ -8,6 +8,7 @@ import dataclasses
 import math
 import re
 import time
+from uuid import uuid4
 from typing import Any
 from datetime import datetime, timedelta, timezone
 
@@ -963,6 +964,13 @@ class MapState(AuthState):
     form_error: str = ""
     _pending_geometry: dict = {}  # polígono recién dibujado (solo en el servidor)
 
+    # Geoman puede terminar la edición de varios campos al desactivar la herramienta.
+    shape_previews: list[dict[str, Any]] = []
+
+    @rx.var
+    def shape_preview(self) -> dict[str, Any]:
+        return self.shape_previews[0] if self.shape_previews else {}
+
     # Diálogo de borrar
     delete_open: bool = False
     delete_id: int = 0
@@ -984,6 +992,7 @@ class MapState(AuthState):
     async def load(self):
         if not self._session_ok():
             return rx.redirect("/login")
+        self.shape_previews = []
         await self._reload()
 
     async def _reload(self):
@@ -1070,19 +1079,42 @@ class MapState(AuthState):
     # ----- Editar contorno -----
 
     @rx.event
-    async def on_shape_edit(self, data: dict):
-        """El usuario ha movido los vértices de un campo en el mapa."""
+    def on_shape_edit(self, data: dict):
+        """Prepara la comparación sin escribir en la parcela."""
         if not self._session_ok():
             return
         try:
-            async with Session() as session:
-                await services.update_parcel(
-                    session, int(data["id"]), geometry=data["geometry"]
-                )
-        except (ValueError, KeyError) as e:
-            await self._reload()
-            return rx.toast.error(f"No se pudo guardar el contorno: {e}")
+            polygon = geo.validate_polygon(data["geometry"])
+            field_id = int(data["id"])
+        except (ValueError, KeyError, TypeError) as e:
+            return rx.toast.error(f"No se pudo preparar el contorno: {e}")
+        field = next((f for f in self.fields if f["id"] == field_id), None)
+        if not field or field["geometry"] == polygon:
+            return
+        self.shape_previews = [p for p in self.shape_previews if p["id"] != field_id] + [{
+            "token": uuid4().hex, "id": field_id, "name": field["name"],
+            "before": field["geometry"], "after": polygon,
+            "oldArea": field["area_ha"], "newArea": geo.area_ha(polygon),
+        }]
+
+    @rx.event
+    async def resolve_shape_edit(self, token: str, save: bool):
+        if not self._session_ok() or not self.shape_previews:
+            return
+        preview = self.shape_previews[0]
+        if token != preview["token"]:
+            return
+        if not save:
+            self.shape_previews = self.shape_previews[1:]
+            return
+        async with Session() as session:
+            saved = await services.confirm_parcel_shape(
+                session, preview["id"], preview["before"], preview["after"]
+            )
+        self.shape_previews = self.shape_previews[1:]
         await self._reload()
+        if not saved:
+            return rx.toast.error("La parcela ha cambiado. Revisa el contorno actual.")
         return rx.toast.success("Contorno actualizado")
 
     # ----- Borrar -----

@@ -28,6 +28,8 @@ class MapaParcelas(rx.NoSSRComponent):
     selected_id: rx.Var[int]
     can_edit: rx.Var[bool]
     height: rx.Var[str]
+    preview: rx.Var[dict[str, Any]]
+    on_resolve: rx.EventHandler[passthrough_event_spec(str, bool)]
 
     # Eventos que el mapa envía a Python
     on_create: rx.EventHandler[passthrough_event_spec(dict)]

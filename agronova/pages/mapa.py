@@ -252,6 +252,8 @@ def mapa_content() -> rx.Component:
                     on_create=MapState.on_draw,
                     on_select=MapState.select,
                     on_edit=MapState.on_shape_edit,
+                    preview=MapState.shape_preview,
+                    on_resolve=MapState.resolve_shape_edit,
                 ),
                 grid_column=rx.breakpoints(initial="auto", lg="span 2"),
                 min_width="0",
