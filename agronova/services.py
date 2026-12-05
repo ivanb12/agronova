@@ -15,11 +15,11 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import NamedTuple
 
-from sqlalchemy import Integer, cast, func, select, update
+from sqlalchemy import Integer, cast, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import agronomia, auth, geo
-from .models import Alert, Crop, Parcel, Planting, Sensor, SensorData, User
+from .models import Alert, Crop, FieldTask, Parcel, Planting, Sensor, SensorData, User
 
 
 def utcnow() -> datetime:
@@ -365,6 +365,44 @@ async def update_parcel(
         parcel.area_ha = geo.area_ha(polygon)
     await session.commit()
     return parcel
+
+
+FIELD_TASK_KINDS = ("Riego", "Abonado", "Cosecha", "Otra labor")
+
+
+async def list_field_tasks(session: AsyncSession, parcel_id: int) -> list[FieldTask]:
+    query = select(FieldTask).where(FieldTask.parcel_id == parcel_id).order_by(
+        FieldTask.performed_on.desc(), FieldTask.id.desc()
+    )
+    return list(await session.scalars(query))
+
+
+async def add_field_task(
+    session: AsyncSession, parcel_id: int, kind: str, performed_on: str, notes: str
+) -> None:
+    if kind not in FIELD_TASK_KINDS:
+        raise ValueError("Elige un tipo de labor.")
+    try:
+        day = date.fromisoformat(performed_on)
+    except ValueError as exc:
+        raise ValueError("Introduce una fecha válida.") from exc
+    if day > (utcnow() + HORA_LOCAL).date():
+        raise ValueError("La fecha no puede ser futura.")
+    notes = notes.strip()
+    if len(notes) > 500:
+        raise ValueError("La observación admite hasta 500 caracteres.")
+    if await session.get(Parcel, parcel_id) is None:
+        raise ValueError("La parcela ya no está disponible.")
+    session.add(FieldTask(parcel_id=parcel_id, kind=kind, performed_on=day, notes=notes))
+    await session.commit()
+
+
+async def delete_field_task(session: AsyncSession, parcel_id: int, task_id: int) -> bool:
+    result = await session.execute(
+        delete(FieldTask).where(FieldTask.id == task_id, FieldTask.parcel_id == parcel_id)
+    )
+    await session.commit()
+    return result.rowcount == 1
 
 
 async def confirm_parcel_shape(session: AsyncSession, parcel_id: int, before: dict, after: dict) -> bool:

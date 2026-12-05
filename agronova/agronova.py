@@ -15,6 +15,7 @@ import reflex as rx
 from .api import api
 from .components.avatar import avatar
 from .db import upgrade_schema
+from .pages.cuaderno import FieldNotebookState, notebook_content
 from .pages.ajustes import ajustes_content
 from .pages.cultivos import crop_create_dialog, crop_image, crop_picker_dialog, cultivos_content
 from .pages.mapa import field_type_icon, mapa_content
@@ -190,6 +191,7 @@ def sidebar(with_parcels: bool) -> rx.Component:
         side_link("Panel", "layout-dashboard", "/"),
         side_link("Mapa de campos", "map", "/mapa"),
         side_link("Cultivos", "sprout", "/cultivos"),
+        side_link("Cuaderno", "notebook-pen", "/cuaderno"),
         rx.cond(AuthState.is_admin, side_link("Usuarios", "users", "/usuarios")),
         side_link("Ajustes", "settings", "/ajustes"),
         rx.vstack(
@@ -265,6 +267,7 @@ def bottom_tabs() -> rx.Component:
         tab("Panel", "layout-dashboard", "/"),
         tab("Mapa", "map", "/mapa"),
         tab("Cultivos", "sprout", "/cultivos"),
+        tab("Cuaderno", "notebook-pen", "/cuaderno"),
         rx.cond(AuthState.is_admin, tab("Usuarios", "users", "/usuarios")),
         tab("Ajustes", "settings", "/ajustes"),
         class_name="nv-pestanas",
@@ -1437,6 +1440,12 @@ app = rx.App(api_transformer=api, stylesheets=["/agronova.css"])
 app.add_page(index, title="Agronova · Panel", on_load=DashboardState.load)
 app.add_page(mapa, route="/mapa", title="Agronova · Mapa de campos", on_load=MapState.load)
 app.add_page(cultivos, route="/cultivos", title="Agronova · Cultivos", on_load=CropsState.load)
+def cuaderno() -> rx.Component:
+    return shell(notebook_content())
+
+
+app.add_page(cuaderno, route="/cuaderno", title="Agronova · Cuaderno de campo",
+             on_load=FieldNotebookState.load)
 app.add_page(usuarios, route="/usuarios", title="Agronova · Usuarios", on_load=UsersState.load)
 app.add_page(ajustes, route="/ajustes", title="Agronova · Ajustes", on_load=SettingsState.load)
 app.add_page(login, route="/login", title="Agronova · Entrar",
